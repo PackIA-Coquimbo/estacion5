@@ -13,7 +13,7 @@ const $=id=>document.getElementById(id);
 const NAMES={E1:"Recepción",E2:"Calidad visual",E3:"Tamaño",E4:"Decisión",E5:"Registro",E6:"Cinta"};
 const LONG={E1:"recepción y captura",E2:"calidad visual",E3:"clasificación por tamaño",E4:"decisión comercial"};
 const CAT={exportacion:["Exportación","--c-exp"],mercado_nacional:["Mercado nacional","--c-nac"],proceso:["Proceso","--c-pro"],rechazo:["Rechazo","--c-rec"],revision_manual:["Revisión manual","--c-rev"]};
-const TXT={aceptada:"Aceptada",repetir:"Repetir captura",revision:"En revisión",alta:"Alta",media:"Media",baja:"Baja",defectos_visibles:"Defectos visibles",grande:"Grande",mediano:"Mediano",pequeno:"Pequeño",normal:"Normal",falla_mecanica:"Falla mecánica"};
+const TXT={aceptada:"Aceptada",repetir:"Repetir captura",revision:"En revisión",alta:"Alta",media:"Media",baja:"Baja",defectos_visibles:"Defectos visibles",grande:"Grande",mediano:"Mediano",pequeno:"Pequeño",normal:"Normal",detenida:"Detenida",falla_mecanica:"Falla mecánica"};
 const t=k=>TXT[k]||k;
 const DEF={mancha_leve:"mancha leve",color_irregular:"color irregular",golpe:"golpe",podredumbre:"podredumbre",piel_danada:"piel dañada"};
 const defs=l=>l.map(x=>DEF[x]||x.replace(/_/g," ")).join(", ");
@@ -27,6 +27,296 @@ const num=n=>n.toLocaleString("es-CL");
 
 const S={running:true,seq:0,hist:[],alerts:[],last:{},e3cut:false,lowconf:false,e6:"normal",msgs:0,shiftStart:Date.now()-58*60e3,freshId:null,conf:[],pi:{temp:51,cpu:17,ram:1.9},
   m:null,ph:null,phT:0,lastReg:null};
+
+function iniciarDashboardApi(){
+  const INTERVALO_MS=5000;
+  const params=new URLSearchParams(location.search);
+  const modoMock=window.E5Api.mode==="mock";
+  const loteFijado=params.get("lote");
+  let idLote=loteFijado,actualizando=false,cache={};
+  const estado= $("apiStatus"), panelSim=$("simulationPanel");
+  const estaciones=["E1","E2","E3","E4"];
+  const fmtFecha=(value,format)=>value?format(new Date(value)):"—";
+  const unidadFruta=cantidad=>cantidad===1?"mandarina":"mandarinas";
+  const timestamp=value=>fmtFecha(value,hhmmss);
+  const categoria=value=>CAT[value]?`<span class="chip" style="--c:var(${CAT[value][1]})">${CAT[value][0]}</span>`:`<span style="color:var(--faint)">—</span>`;
+  const status=(message,state)=>{
+    estado.textContent=message;
+    estado.dataset.state=state||"ok";
+  };
+  const detallePara=(idFruta)=>{
+    if(!idFruta)return Promise.resolve(null);
+    if(cache[idFruta])return Promise.resolve(cache[idFruta]);
+    return window.E5Api.getFruta(idFruta).then(detalle=>{
+      cache[idFruta]=detalle;
+      const ids=Object.keys(cache);
+      if(ids.length>24)delete cache[ids[0]];
+      return detalle;
+    });
+  };
+  const htmlSeguro=value=>esc(value==null?"":value);
+  const estadoPill=(valor,estacion)=>{
+    if(valor==="falla")return["falla","Falla"];
+    if(valor==="sin_senal")return["sinsenal","Sin señal"];
+    if(valor==="detenida")return["detenida","Detenida"];
+    if(valor==="ok")return["espera",estacion==="E6"?"En línea":"Conectada"];
+    return["espera","Sin datos"];
+  };
+  const actualizarTarjetas=(lista,detalles,metricas,frutas)=>{
+    const porEstacion={};
+    lista.forEach(item=>{porEstacion[item.estacion]=item});
+    estaciones.forEach(estacion=>{
+      const entrada=porEstacion[estacion]||{};
+      const fruta=entrada.id_fruta&&detalles[entrada.id_fruta];
+      const lectura=fruta&&fruta[estacion.toLowerCase()];
+      let clase,pill,body="";
+      [clase,pill]=estadoPill(entrada.estado,estacion);
+      if(entrada.severidad_ultima==="falla"){
+        clase="falla";
+        if(!lectura)pill="Falla";
+      }else if(entrada.severidad_ultima==="alerta"){
+        if(clase==="espera")clase="alerta";
+        if(!lectura)pill="Alerta";
+      }
+      if(lectura){
+        const d=lectura;
+        if(estacion==="E1")body=`<div class="kv"><span>Imagen</span><b class="${d.validez_imagen?"":"x"}">${d.validez_imagen?"Válida":"No válida"}</b><span>Captura</span><b>${htmlSeguro(t(d.estado_captura))}</b><span>Posición</span><b>${d.posicion_correcta?"Correcta":"Incorrecta"}</b></div>`;
+        if(estacion==="E2")body=`<div class="kv"><span>Calidad</span><b>${htmlSeguro(t(d.calidad_visual))}</b><span>Confianza</span><b>${dec(d.confianza_visual,2)}</b><span>Defectos</span><b>${d.defectos_detectados&&d.defectos_detectados.length?htmlSeguro(defs(d.defectos_detectados)):"Ninguno"}</b></div>`;
+        if(estacion==="E3")body=`<div class="kv"><span>Diámetro</span><b>${d.diametro_mm} mm</b><span>Tamaño</span><b>${htmlSeguro(t(d.tamano))}</b></div>`;
+        if(estacion==="E4")body=`<div class="kv"><span>Categoría</span><b>${categoria(d.categoria_final)}</b><span>Probabilidad</span><b>${dec(d.probabilidad,2)}</b><span>Revisión manual</span><b>${d.requiere_revision_manual?"Sí":"No"}</b></div>`;
+        pill=`Resultado de ${htmlSeguro(entrada.id_fruta)}`;
+      }else if(entrada.id_fruta){
+        body=`<div class="kv"><span>Mandarina</span><b>${htmlSeguro(entrada.id_fruta)}</b><span>Lectura</span><b>Sin detalle disponible</b></div>`;
+      }else{
+        body=`<div class="kv"><span>Lectura</span><b class="w">Sin datos</b></div>`;
+      }
+      const tarjeta=$("c-"+estacion);
+      tarjeta.dataset.s=clase;
+      tarjeta.querySelector(".pill").textContent=pill;
+      tarjeta.querySelector(".bd").innerHTML=body;
+      const fecha=lectura&&lectura.timestamp||entrada.ultima_lectura;
+      tarjeta.querySelector(".a").textContent=entrada.id_fruta
+        ?`Última: ${entrada.id_fruta}, ${timestamp(fecha)}`
+        :"Sin datos";
+      tarjeta.querySelector(".ft .light").className="light "+(entrada.estado==="falla"||entrada.estado==="sin_senal"||entrada.severidad_ultima==="falla"?"falla":entrada.severidad_ultima==="alerta"?"alerta":entrada.estado==="ok"?"ok":"");
+    });
+
+    const cinta=porEstacion.E6||{};
+    const estadoCinta=cinta.estado_cinta||"sin_datos";
+    const averia=cinta.estado==="falla"||estadoCinta==="falla_mecanica"||cinta.falla_mecanica_detectada===true;
+    const detenida=averia||estadoCinta==="detenida";
+    const sinSenal=!detenida&&(cinta.estado==="sin_senal"||estadoCinta==="sin_datos");
+    const tarjeta6=$("c-E6");
+    const nombreCinta=estadoCinta==="sin_datos"?"Sin datos":t(estadoCinta);
+    const textoFalla=cinta.falla_mecanica_detectada==null?"Sin datos":cinta.falla_mecanica_detectada?"Sí":"No";
+    tarjeta6.dataset.s=averia?"falla":detenida?"detenida":sinSenal?"sinsenal":"ok";
+    tarjeta6.querySelector(".pill").textContent=sinSenal?"Sin señal":nombreCinta;
+    tarjeta6.querySelector(".bd").innerHTML=`<div class="kv"><span>Estado</span><b class="${detenida?"x":""}">${htmlSeguro(nombreCinta)}</b><span>Mandarina en cinta</span><b>${htmlSeguro(cinta.id_fruta||"—")}</b><span>Falla mecánica</span><b>${textoFalla}</b></div>`;
+    tarjeta6.querySelector(".a").textContent=cinta.ultima_lectura?`Última señal: ${timestamp(cinta.ultima_lectura)}`:"Sin señal";
+    tarjeta6.querySelector(".ft .light").className="light "+(averia||sinSenal?"falla":detenida?"alerta":"ok");
+    const belt=$("beltState");
+    belt.classList.toggle("stop",detenida);
+    belt.classList.toggle("unknown",sinSenal);
+    belt.querySelector("span").textContent=detenida?"Cinta detenida":sinSenal?"Sin señal de E6":"Cinta en marcha";
+    $("stopbar").hidden=!detenida;
+    $("resumeBtn").hidden=true;
+    $("stopmsg").textContent=averia?"E6 informa una falla mecánica.":"E6 informa que la cinta está detenida.";
+    $("beacon").classList.toggle("on",averia);
+    $("beacon").querySelector("span").textContent=averia?"Falla mecánica informada por E6":sinSenal?"Sin señal de E6":"Estado de cinta informado por E6";
+    $("c-E5").dataset.s="ok";
+    $("c-E5").querySelector(".pill").textContent="API conectada";
+    $("c-E5").querySelector(".bd").innerHTML=`<div class="kv"><span>Mandarinas del turno</span><b>${num(metricas.frutas_turno||0)}</b><span>Mandarinas en el lote</span><b>${num(frutas.total_frutas||0)}</b><span>Base de datos</span><b>En línea</b></div>`;
+    $("c-E5").querySelector(".a").textContent=`Lote ${htmlSeguro(idLote)}`;
+    $("c-E5").querySelector(".ft .light").className="light ok";
+  };
+  const actualizarHistorial=(frutas,idActual)=>{
+    const filas=frutas.frutas||[];
+    $("hist").innerHTML=filas.slice(0,12).map(fruta=>{
+      const salida=fruta.salida?timestamp(fruta.salida):"En proceso";
+      const estadoFruta=fruta.estado||"proceso";
+      const estadoTexto={ok:"Aprobada",anomalia:"Con anomalía",rechazo:"Rechazada",proceso:"En proceso"}[estadoFruta]||"En proceso";
+      const luz={ok:"ok",anomalia:"alerta",rechazo:"falla",proceso:""}[estadoFruta]||"";
+      return `<tr class="${fruta.id_fruta===idActual?"fresh":""}"><td class="id">${htmlSeguro(fruta.id_fruta)}</td><td>${salida}</td><td class="r">${fruta.diametro_mm==null?"—":htmlSeguro(fruta.diametro_mm)+" mm"}</td><td>${categoria(fruta.categoria_final)}</td><td><span class="est"><span class="light ${luz}"></span>${estadoTexto}</span></td></tr>`;
+    }).join("");
+    const total=frutas.total_frutas||0;
+    $("histCount").textContent=`${num(total)} ${unidadFruta(total)} en el lote`;
+  };
+  const actualizarAlertas=alertas=>{
+    const lista=alertas.alertas||[];
+    $("alerts").innerHTML=lista.slice(0,8).map(alerta=>{
+      const severidad=alerta.severidad==="falla"?"falla":alerta.severidad==="info"?"info":"alerta";
+      const mensaje=alerta.mensaje||"Alerta";
+      const estacion=alerta.estacion||"E5";
+      return `<li class="${severidad}"><span class="when">${fmtFecha(alerta.creada_en,hhmm)}</span><span class="msg">${htmlSeguro(mensaje.charAt(0).toUpperCase()+mensaje.slice(1))}</span><span class="who">${htmlSeguro(estacion)} (${htmlSeguro((NAMES[estacion]||estacion).toLowerCase())})${alerta.id_fruta?", "+htmlSeguro(alerta.id_fruta):""}</span></li>`;
+    }).join("");
+    $("alCount").textContent=lista.filter(alerta=>alerta.severidad!=="info"&&Date.now()-new Date(alerta.creada_en).getTime()<=3600000).length+" en la última hora";
+    return lista;
+  };
+  const actualizarMetricas=(metricas,alertas)=>{
+    const cantidad=metricas.frutas_ultima_hora||0;
+    const categorias=metricas.por_categoria||{};
+    const categoriasTotal=Object.keys(categorias).reduce((s,k)=>s+(categorias[k]||0),0);
+    $("kFph").innerHTML=`${num(cantidad)}<small>${unidadFruta(cantidad)}</small>`;
+    $("kFphS").textContent=cantidad>1?`Una cada ${Math.round(3600/cantidad)} s en promedio`:"En los últimos 60 min";
+    const horas=metricas.frutas_por_hora||[];
+    const maximo=Math.max(1,...horas.map(x=>x.cantidad||0));
+    const puntos=horas.slice(-12).map((x,i)=>[i*240/Math.max(1,Math.min(11,horas.length-1)),48-(x.cantidad||0)/maximo*42]);
+    if(puntos.length){
+      const linea=puntos.map((p,i)=>(i?"L":"M")+p[0].toFixed(1)+","+p[1].toFixed(1)).join("");
+      $("spark").innerHTML=`<line x1="0" x2="240" y1="48" y2="48" stroke="var(--rule)" stroke-width="1"/><path d="${linea}L240,52L0,52Z" fill="var(--ok)" fill-opacity=".14"/><path d="${linea}" fill="none" stroke="var(--ok)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+    }else $("spark").replaceChildren();
+    $("kRej").innerHTML=`${dec(metricas.porcentaje_rechazo||0)}<small>%</small>`;
+    $("kRejS").textContent=`${num(metricas.rechazadas||0)} de ${num(categoriasTotal)} ${categoriasTotal===1?"mandarina clasificada":"mandarinas clasificadas"}`;
+    $("mix").innerHTML=Object.keys(CAT).map(key=>categorias[key]?`<i style="--c:var(${CAT[key][1]});flex:${categorias[key]}" title="${CAT[key][0]}: ${categorias[key]}"></i>`:"").join("");
+    $("legend").innerHTML=Object.keys(CAT).map(key=>`<span class="chip" style="--c:var(${CAT[key][1]})">${CAT[key][0]}<b>${categoriasTotal?Math.round((categorias[key]||0)/categoriasTotal*100):0}%</b></span>`).join("");
+    const conteo={E1:0,E2:0,E3:0,E4:0,E6:0};
+    alertas.forEach(alerta=>{if(conteo[alerta.estacion]!==undefined&&alerta.severidad!=="info")conteo[alerta.estacion]++});
+    const maxAlertas=Math.max(1,...Object.values(conteo));
+    $("bars").innerHTML=Object.keys(conteo).map(key=>`<span>${key} ${NAMES[key].toLowerCase()}</span><span class="bar"><i style="width:${conteo[key]/maxAlertas*100}%"></i></span><b>${conteo[key]}</b>`).join("");
+    $("kAno").textContent=`${num(alertas.filter(a=>a.severidad!=="info").length)} alertas activas`;
+    $("seq").innerHTML="";
+    $("seqS").textContent="El API no entrega duración por estación.";
+  };
+  const actualizarSistema=sistema=>{
+    if(!sistema){
+      $("health").innerHTML="<div><span>Equipo</span><b>Datos no disponibles en modo mock</b></div>";
+      $("uptime").textContent="";
+      return;
+    }
+    const gb=value=>value==null?"—":dec(value/1073741824,1);
+    const temp=sistema.temperatura_c==null?"No disponible":dec(sistema.temperatura_c,0)+" °C";
+    $("health").innerHTML=[
+      ["Servidor :8000","En línea"],["Temperatura",temp],["CPU",`${dec(sistema.cpu_porcentaje||0,0)} %`],
+      ["Memoria",`${gb(sistema.ram_usada_bytes)}/${gb(sistema.ram_total_bytes)} GB`],
+      ["Disco",`${dec(sistema.almacenamiento_porcentaje||0,0)} %`],
+      ["Almacenamiento",sistema.almacenamiento_alerta?"Revisar espacio":"Normal"]
+    ].map(([label,value])=>`<div><span>${label}</span><b>${htmlSeguro(value)}</b></div>`).join("");
+    $("uptime").textContent="Métricas reales del equipo";
+  };
+  const actualizarMandarinaActual=(frutas,lista,detalles)=>{
+    const frutaCinta=lista.find(item=>item.estacion==="E6");
+    const idActual=frutaCinta&&frutaCinta.id_fruta||(frutas.frutas||[]).find(item=>!item.salida)?.id_fruta||(frutas.frutas||[])[0]?.id_fruta;
+    const fruta=detalles[idActual]||(frutas.frutas||[]).find(item=>item.id_fruta===idActual);
+    $("gid").textContent=idActual||"Sin mandarina";
+    if(!fruta){
+      $("gwhere").textContent="Sin datos de mandarinas";
+      $("gfacts").textContent="";
+      return idActual;
+    }
+    const cinta=frutaCinta&&frutaCinta.estado_cinta;
+    const siguientes=estaciones.find(estacion=>{
+      const dato=fruta[estacion.toLowerCase()];
+      return !dato;
+    });
+    $("gwhere").textContent=cinta==="detenida"||cinta==="falla_mecanica"
+      ?"Detenida en la cinta"
+      :siguientes?`En recorrido: próxima lectura ${siguientes}`:fruta.salida?"Recorrido completado":"En tránsito por la línea";
+    const e3=fruta.e3;
+    $("gfacts").innerHTML=`<span>Ingreso <b>${timestamp(fruta.ingreso)}</b></span>${fruta.salida?`<span>Salida <b>${timestamp(fruta.salida)}</b></span>`:"<span>En proceso</span>"}${e3&&e3.diametro_mm!=null?`<span><b>${e3.diametro_mm} mm</b> · ${htmlSeguro(t(e3.tamano))}</span>`:""}<span class="verdict">${htmlSeguro(fruta.estado||"proceso")}</span>`;
+    return idActual;
+  };
+  const actualizarVistaVacia=()=>{
+    $("hist").innerHTML="";
+    $("histCount").textContent="Sin mandarinas registradas";
+    $("alerts").innerHTML="";
+    $("alCount").textContent="0 en la última hora";
+    $("kFph").innerHTML="0<small>mandarinas</small>";
+    $("kFphS").textContent="Sin datos";
+    $("kRej").innerHTML="0<small>%</small>";
+    $("kRejS").textContent="Sin datos";
+    $("kAno").textContent="Sin datos";
+    $("mix").innerHTML="";
+    $("legend").innerHTML="";
+    $("bars").innerHTML="";
+    $("seq").innerHTML="";
+    $("seqS").textContent="Sin datos";
+    $("gid").textContent="Sin mandarina";
+    $("gwhere").textContent="Sin lote activo";
+    $("gfacts").textContent="";
+    $("lote").textContent="Sin lotes";
+  };
+  const cargarLote=()=>{
+    if(modoMock){
+      if(idLote)return Promise.resolve(idLote);
+      return window.E5Api.getFrutas({limit:20}).then(frutas=>idLote=frutas.id_lote||null);
+    }
+    if(loteFijado)return Promise.resolve(loteFijado);
+    return window.E5Api.getLotes().then(lotes=>idLote=lotes.length?lotes[0].id_lote:null);
+  };
+  const actualizar=()=>{
+    if(actualizando)return;
+    actualizando=true;
+    cache={};
+    const sistemaPromise=modoMock?Promise.resolve({value:null}):window.E5Api.getSistema()
+      .then(value=>({value:value}),error=>({error:error}));
+    cargarLote().then(lote=>{
+      if(!lote){
+        actualizarVistaVacia();
+        return sistemaPromise.then(resultado=>{
+          if(resultado.error){
+            actualizarSistema(null);
+            status(`API conectada sin lotes; métricas del equipo no disponibles: ${resultado.error.message}`,"error");
+          }else{
+            actualizarSistema(resultado.value);
+            status("API conectada · sin lotes registrados","ok");
+          }
+          return null;
+        });
+      }
+      return Promise.all([
+        window.E5Api.getFrutas({lote:lote,limit:20}),
+        window.E5Api.getMetricas(lote),
+        window.E5Api.getAlertas({activas:true}),
+        window.E5Api.getEstaciones()
+      ]).then(respuestas=>({lote:lote,frutas:respuestas[0],metricas:respuestas[1],alertas:respuestas[2],estado:respuestas[3]}));
+    }).then(datos=>{
+      if(!datos)return null;
+      const lista=datos.estado.estaciones||[];
+      const ids=Array.from(new Set(lista.map(item=>item.id_fruta).filter(Boolean)));
+      const actual=lista.find(item=>item.estacion==="E6");
+      if(actual&&actual.id_fruta&&!ids.includes(actual.id_fruta))ids.push(actual.id_fruta);
+      return Promise.all(ids.map(detallePara)).then(detalles=>{
+        const mapa={};
+        ids.forEach((id,index)=>mapa[id]=detalles[index]);
+        const alertas=actualizarAlertas(datos.alertas);
+        actualizarTarjetas(lista,mapa,datos.metricas,datos.frutas);
+        actualizarHistorial(datos.frutas,actual&&actual.id_fruta);
+        actualizarMetricas(datos.metricas,alertas);
+        actualizarMandarinaActual(datos.frutas,lista,mapa);
+        $("lote").textContent=datos.lote;
+        $("turno").textContent=fmtFecha(datos.metricas.desde,hhmm);
+        status(`Datos actualizados ${hhmmss(new Date())} · ${modoMock?"ejemplos":"API real"}`,modoMock?"mock":"ok");
+        return sistemaPromise.then(resultado=>{
+          if(resultado.error){
+            actualizarSistema(null);
+            status(`Datos de proceso OK; métricas del equipo no disponibles: ${resultado.error.message}`,"error");
+          }else actualizarSistema(resultado.value);
+        });
+      });
+    }).catch(error=>{
+      if(!idLote)$("lote").textContent="Sin conexión";
+      status(`No se pudo actualizar el dashboard: ${error.message}`,"error");
+    }).finally(()=>{
+      actualizando=false;
+      setTimeout(actualizar,INTERVALO_MS);
+    });
+  };
+
+  if(panelSim)panelSim.hidden=true;
+  $("more").querySelector(":scope > h2").textContent="Estado del equipo";
+  $("resumeBtn").hidden=true;
+  $("lote").textContent="Cargando…";
+  $("gid").textContent="Cargando…";
+  $("apiStatus").textContent=modoMock?"Cargando datos de ejemplo…":"Conectando con la API…";
+  $("apiStatus").dataset.state=modoMock?"mock":"";
+  setInterval(()=>{$("clock").textContent=hhmmss(new Date())},1000);
+  actualizar();
+}
+
+if(window.E5Api&&!window.E5Api.sim){
+  iniciarDashboardApi();
+  return;
+}
 
 const sim=E5Sim.crear(S,{clamp,dec,defs,t});
 sim.seed();

@@ -1,21 +1,22 @@
 # Pendientes del equipo — Estación 5
 
-**Corte:** miércoles 18 de noviembre de 2026, al cierre de la jornada de conexiones · **Base revisada:** `main` en `76f8083` (después de los PR #12 y #13)
+**Corte:** 2 de diciembre de 2026 · **Base revisada:** `main` con la integración v3 y el avance de conexiones hasta el 27/11
 
-> Lista de lo que queda por hacer, por rol, con la evidencia de cada punto. Al resolver uno, márcalo `[x]` y anota el PR. Los planes completos están en `docs/plan/`.
+> Lista de lo que queda por hacer, por rol, con la evidencia de cada punto. Al resolver uno, márcalo `[x]` y anota el PR o la rama. Los planes completos están en `docs/plan/`.
 
-## Actualización — 26 de noviembre de 2026
+## Actualización — 2 de diciembre de 2026
 
-La rama `feat/e5-api-v3-integracion` migra schemas, modelos SQLite, rutas,
-métricas, reglas, simulador y tests a los contratos v3 por mandarina. Las rutas
-de grupos de las secciones históricas siguientes ya no son la API vigente. La
-guía para adaptar E1–E6 está en
+La rama `feat/e5-api-v3-integracion` migró schemas, modelos SQLite, rutas,
+métricas, reglas, simulador y tests a los contratos v3 por mandarina. El
+dashboard también consulta la API v3 en la rama `feat/c-conectar-api`; conserva
+`?sim=1` como respaldo. Las rutas de grupos de las secciones históricas
+siguientes ya no son la API vigente. La guía para adaptar E1–E6 está en
 [`docs/integracion/guia-api-e5.md`](../integracion/guia-api-e5.md).
 
-Pendiente después de esta rama: validar los cambios con los equipos de E1–E6,
-desplegar y probar en Raspberry Pi; entrenar el pronóstico con al menos 24 horas
-de historial real de E5. No se encontró una base SQLite v2 en este checkout y
-no se incluye migración automática de bases existentes.
+Pendiente: validar los cambios con los equipos de E1–E6, desplegar y probar en
+Raspberry Pi (la microSD anterior falló), y entrenar el pronóstico con al menos
+24 horas de historial real de E5. No se encontró una base SQLite v2 en este
+checkout y no se incluye migración automática de bases existentes.
 
 ---
 
@@ -25,12 +26,12 @@ no se incluye migración automática de bases existentes.
 |---|---|
 | Backend (A, Gabriel) | Migrado a **contratos v3** por mandarina (PR #21): schemas, modelos SQLite, rutas, métricas, reglas, simulador y tests; además pronóstico y respaldo SQLite. Falta validar con E1–E6 y probar en la Pi. |
 | Integración (B, Maicol) | Simulador, tests y Docker hechos desde el 13 de noviembre. Sin avances nuevos; quedan la coordinación con otras estaciones y la prueba en la Pi. |
-| Dashboard (C, Christian) | Pantalla terminada con datos simulados y servida por la API en `/` (PR #11 y #12). **Falta conectarla a la API**: las respuestas no tienen la forma que espera `api.js` (sección 4). |
+| Dashboard (C, Christian) | Conectado a la API v3 desde `feat/c-conectar-api`: consulta lote, mandarinas, métricas, alertas, estado de estaciones y sistema cada 5 s; `?sim=1` queda como respaldo. Falta validar en la Pi/monitor y con datos de las estaciones reales. |
 | Red de la línea | Fase 1 (router) lista (rehecha el 25/11). Fase 2 (Pi) **en curso**: red y reserva de `192.168.0.10` listas; la microSD quedó dañada el 27/11 y falta una nueva para instalar el sistema, Docker y la API. Ver `docs/avance/registro-conexiones.md`. |
 
 ## 1b. Cambio a una mandarina por pasada (contratos v3) — 25 de noviembre
 
-**Nuevo requerimiento:** la cinta lleva **una sola mandarina a la vez**. Se eliminó el grupo de frutas: los contratos pasaron a **v3** (`docs/formato_datos/`), con un mensaje por mandarina y por estación, `id_fruta` en vez de `id_grupo` y los resultados dentro de `datos`. El dashboard ya se adaptó (rama `feat/c-una-mandarina`). **Backend, simulador y tests siguen en v2**, así que la API responde 422 a los mensajes v3 y los tests que leen los JSON de ejemplo fallan hasta migrarlos.
+**Requerimiento vigente:** la cinta lleva **una sola mandarina a la vez**. Los contratos v3 (`docs/formato_datos/`) usan un mensaje por mandarina y por estación, `id_fruta` en vez de `id_grupo` y resultados dentro de `datos`. Backend, simulador y tests se migraron en PR #21; el dashboard se conecta a esos endpoints en la rama `feat/c-conectar-api`. Las secciones v2 posteriores son antecedentes y no describen la API vigente.
 
 **Gabriel (A):**
 - [ ] `app/schemas.py`: `E1Payload`…`E4Payload` con `id_fruta` y `datos` (sin `id_grupo` ni `frutas[]`). E1 sin `frutas_detectadas`. E6 con `id_fruta_en_cinta`.
@@ -66,22 +67,11 @@ Encontrado al levantar la API con Python 3.11 y alimentarla con `tools/simulador
 
 ## 4. Christian (C) — Dashboard
 
-- [ ] **Conectar la pantalla a la API** en una rama `feat/c-conectar-api`: adaptar `api.js` a las respuestas reales y que `app.js` lea de ahí, dejando `sim.js` como plan B (`?sim=1`).
-
-Comparación de las respuestas reales con `frontend/mock/` (lo que espera el dashboard):
-
-| Ruta | Se resuelve en `api.js` | Falta en la API (sección 2) |
-|---|---|---|
-| `GET /alertas` | Viene como lista en vez de `{alertas:[…]}`; `creado_en` en vez de `creada_en`. | — |
-| `GET /metricas` | `conteo_por_categoria` → `por_categoria`; rechazadas y frutas de la última hora se calculan. | Grupos del turno y de la última hora. |
-| `GET /estaciones/estado` | Lista en vez de `{estaciones:[…]}`; `online` → `ok`. | Estado de la cinta de E6, grupo actual, severidad. |
-| `GET /grupos/{id}` | Estructura distinta (`grupo{}`, frutas planas, `lecturas[]`), pero trae toda la información. | Alertas del grupo. |
-| `GET /lotes/{id}/grupos` | Lista en vez de `{grupos:[…]}`. | Frutas, diámetro medio y uniformidad; grupos cerrados. |
-
-- [ ] Mientras falten esos datos, mostrar esa parte con datos simulados o como "sin datos", sin romper la pantalla.
-- [ ] Panel de la Pi con `GET /api/v1/sistema` (ya existe; en equipos sin sensor la temperatura viene `null`).
+- [x] Conectar la pantalla a las respuestas reales v3 en `feat/c-conectar-api`: `api.js` consulta la API y `app.js` actualiza la pantalla por polling cada 5 s; `?sim=1` conserva el simulador como plan B. También se puede elegir lote con `?lote=` y usar fixtures con `?mock=1`.
+- [x] Mostrar el estado real de E1–E6, alertas, métricas, trazabilidad resumida por mandarina y datos disponibles de la Pi (`/api/v1/sistema`). Si una respuesta no existe, la pantalla indica que no hay datos; si falla la API, informa el error sin sustituirlo por datos simulados.
+- [ ] Probar con datos reales de E1–E6 y validar el polling, la cinta detenida y la visualización en Raspberry Pi/monitor.
 - [ ] Script de kiosko con arranque automático y prueba en el monitor real (fase 7 de conexiones).
-- [ ] Opcional: las frutas tapan la etiqueta "E1"…"E4" de la cinta cuando el grupo está detenido en una estación.
+- [ ] El API no informa duraciones por estación; el panel de tiempos queda explícitamente como no disponible hasta que exista ese dato.
 
 ## 5. Red de la línea (todos)
 

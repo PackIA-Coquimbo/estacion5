@@ -69,6 +69,10 @@
     sim: mode === "sim",
     base: base,
 
+    /* Lotes ordenados del más reciente al más antiguo. */
+    getLotes: function () {
+      return request("lotes", "/api/v1/lotes");
+    },
     /* Últimas mandarinas de un lote, de la más reciente a la más antigua. */
     getFrutas: function (opts) {
       opts = opts || {};
@@ -90,6 +94,10 @@
     /* Trazabilidad completa de una mandarina. */
     getFruta: function (idFruta) {
       return request("fruta", "/api/v1/frutas/" + enc(idFruta));
+    },
+    /* Estado de recursos del equipo que aloja la API. */
+    getSistema: function () {
+      return request("sistema", "/api/v1/sistema");
     }
   };
 })();
