@@ -51,6 +51,78 @@ h2{font-size:1.05rem;font-weight:600;color:var(--muted);letter-spacing:.01em}
 .n{font-stretch:var(--narrow)}
 button{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--papaya);outline-offset:2px}
+.skip-link{position:absolute;left:1rem;top:-4rem;z-index:1000;background:var(--fg);color:#fff;padding:.6rem 1rem;border-radius:6px}
+.skip-link:focus{top:1rem}
+.app-shell{min-height:100vh;display:grid;grid-template-columns:15rem minmax(0,1fr)}
+.sidebar{position:sticky;top:0;height:100vh;background:#12202a;color:#fff;padding:1rem .75rem;display:flex;flex-direction:column;gap:1.2rem;z-index:10}
+.side-brand{display:flex;align-items:center;gap:.65rem;padding:.3rem .6rem;font-size:1.2rem;font-weight:800}
+.side-brand b{color:#f28a1a}
+.nav-toggle{align-self:flex-end;background:transparent;color:#fff;border:1px solid #53666f;border-radius:7px;min-width:2.5rem;min-height:2.5rem;cursor:pointer}
+.primary-nav{display:grid;gap:.3rem}
+.primary-nav a{display:flex;align-items:center;gap:.75rem;min-height:2.8rem;padding:.55rem .7rem;border-radius:7px;color:#d9e2e8;text-decoration:none;font-weight:600}
+.primary-nav a:hover,.primary-nav a[aria-current=page]{background:#293c48;color:#fff}
+.primary-nav a[aria-current=page]{box-shadow:inset 3px 0 #f28a1a}
+.nav-icon{width:1.5rem;text-align:center;font-size:1.1rem}
+.nav-count{margin-left:auto;min-width:1.4rem;padding:.1rem .35rem;border-radius:99px;background:#a42d2a;color:#fff;text-align:center;font-size:.8rem;font-weight:800}
+.nav-count[hidden]{display:none}
+.main-area{min-width:0}
+.main-content{padding:1rem clamp(1rem,2vw,2rem) 2rem;max-width:1800px;margin:0 auto}
+.top{padding:1rem clamp(1rem,2vw,2rem) .6rem;max-width:1800px;margin:0 auto}
+.main-area>.stopbar{margin:.5rem clamp(1rem,2vw,2rem)}
+.page-view[hidden]{display:none}
+.page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;margin:0 0 1rem}
+.page-heading h1{font-size:1.8rem;line-height:1.1}
+.page-heading p{color:var(--muted);margin-top:.35rem}
+.view-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.view-card{background:var(--panel);border:1px solid var(--rule);border-radius:var(--r);padding:1rem 1.2rem}
+.view-card h2{color:var(--fg);margin-bottom:.55rem}
+.view-links{display:flex;flex-wrap:wrap;gap:.65rem}
+.view-links a,.detail-close{display:inline-flex;align-items:center;justify-content:center;min-height:2.6rem;padding:.45rem .8rem;border:1px solid var(--rule);border-radius:7px;color:var(--fg);font-weight:700;text-decoration:none;background:var(--panel)}
+.view-links a:hover,.detail-close:hover{border-color:var(--papaya)}
+.filter-row{display:flex;align-items:center;flex-wrap:wrap;gap:.7rem;margin-bottom:.75rem}
+.filter-row label{font-weight:700}
+.filter-row select,.filter-row input{min-height:2.5rem;border:1px solid var(--rule);border-radius:6px;padding:.35rem .6rem;background:var(--panel);color:var(--fg);font:inherit}
+.tbl-wrap{overflow:auto}
+.fruit-link{border:0;background:transparent;color:#145ea8;text-decoration:underline;font:inherit;font-weight:800;cursor:pointer;padding:0}
+.fruit-detail{margin-top:1rem;padding:1rem;border:2px solid var(--papaya);border-radius:var(--r);background:var(--panel)}
+.fruit-detail>header{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.75rem}
+.fruit-detail>header h2{color:var(--fg)}
+.fruit-detail h2{color:var(--fg);margin-bottom:.75rem}
+.fruit-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem 1rem}
+.fruit-facts div{border-top:1px solid var(--rule);padding-top:.4rem}
+.fruit-facts dt{color:var(--muted);font-size:.9rem}
+.fruit-facts dd{margin:0;font-weight:700}
+.line-view .linepanel{min-height:min(62rem,calc(100svh - 12rem))}
+.line-view .lgrid{min-height:38rem}
+.page-view[data-page=alertas] .alerts{overflow-y:auto;max-height:calc(100svh - 18rem);padding-right:.35rem}
+.production-grid,.quality-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.production-grid .kpi,.quality-grid .kpi{min-height:12rem}
+.system-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.system-grid>.sim{grid-column:1/-1}
+.image-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:1rem}
+.image-card{min-width:0;background:var(--panel);border:1px solid var(--rule);border-radius:var(--r);overflow:hidden}
+.image-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#12202a}
+.image-card p{padding:.35rem .7rem;color:var(--muted);overflow-wrap:anywhere}
+.communication-list{display:grid;gap:.75rem;list-style:none;padding:0}
+.communication-event{background:var(--panel);border:1px solid var(--rule);border-radius:var(--r);padding:.8rem 1rem;min-width:0}
+.communication-event header{display:flex;flex-wrap:wrap;gap:.35rem .8rem;align-items:center;font-weight:700}
+.communication-event p{margin-top:.35rem;color:var(--muted);overflow-wrap:anywhere}
+.communication-event details{margin-top:.6rem}
+.communication-event summary{cursor:pointer;font-weight:700}
+.communication-event pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto;background:var(--panel-2);padding:.75rem;border-radius:6px;margin-top:.5rem}
+.sidebar-collapsed.app-shell{grid-template-columns:4.5rem minmax(0,1fr)}
+.sidebar-collapsed .side-brand span,.sidebar-collapsed .primary-nav .nav-label{display:none}
+.sidebar-collapsed .primary-nav a{justify-content:center;padding:.5rem}
+.sidebar-collapsed .nav-toggle{align-self:center}
+
+/* Lectura ejecutiva */
+.ops-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}
+.ops-summary article{background:var(--panel);border:1px solid var(--rule);border-top:4px solid var(--ok);border-radius:var(--r);padding:.65rem 1rem;min-width:0}
+.ops-summary article.warning{border-top-color:var(--warn)}
+.ops-summary article.danger{border-top-color:var(--bad)}
+.ops-summary small{display:block;color:var(--muted);font-size:.86rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.ops-summary strong{display:block;font-size:1.35rem;font-stretch:var(--narrow);line-height:1.15;margin-top:.25rem}
+.ops-summary span{display:block;color:var(--muted);font-size:.9rem;margin-top:.15rem}
 
 /* Cabecera */
 .top{display:flex;align-items:center;gap:2rem;flex-wrap:wrap}
@@ -108,6 +180,11 @@ button{font:inherit;color:inherit}
 .alerts li{display:grid;grid-template-columns:auto 1fr;gap:.15rem .7rem;padding:.55rem .7rem;border-radius:8px;background:var(--panel-2);box-shadow:inset 4px 0 0 var(--warn)}
 .alerts li.falla{box-shadow:inset 4px 0 0 var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--panel-2))}
 .alerts li.info{box-shadow:inset 4px 0 0 var(--ok)}
+.alerts li:has(.sev-label){border:1px solid transparent}
+.sev-label{display:inline-block;font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;margin-right:.35rem}
+.alerts li.falla .sev-label{color:var(--bad)}
+.alerts li:not(.falla):not(.info) .sev-label{color:var(--warn)}
+.alerts li.info .sev-label{color:var(--ok)}
 .alerts .when{color:var(--muted);font-size:.9rem;grid-row:1/3;padding-top:.15rem}
 .alerts .msg{font-size:1.1rem;font-weight:600;line-height:1.2}
 .alerts .who{font-size:.9rem;color:var(--muted)}
@@ -123,6 +200,8 @@ button{font:inherit;color:inherit}
 .kpi .v{font-size:2.6rem;font-weight:800;font-stretch:var(--narrow);line-height:1}
 .kpi .v small{font-size:1.1rem;color:var(--muted);font-weight:500;margin-left:.3rem}
 .kpi .s{color:var(--muted);font-size:.95rem}
+.kpi.featured{border:2px solid var(--ok);background:color-mix(in srgb,var(--ok) 5%,var(--panel))}
+.kpi.featured h2{color:var(--fg);font-weight:800}
 .spark{width:100%;height:2.6rem;display:block}
 .mix{display:flex;height:1.1rem;border-radius:4px;overflow:hidden;gap:2px}
 .mix i{background:var(--c);min-width:2px}
@@ -144,8 +223,8 @@ button{font:inherit;color:inherit}
 .sim button:hover{border-color:var(--muted);color:var(--fg)}
 .sim button[aria-pressed=true]{border-color:var(--warn);color:var(--warn)}
 
-/* ===== Distribución: estaciones grandes con la cinta arriba; historial, alertas e indicadores abajo ===== */
-.screen{height:100vh;height:100svh;display:flex;flex-direction:column;gap:.9rem;padding-block:1rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+/* ===== Paneles y visualización ===== */
+.screen{display:flex;flex-direction:column;gap:.9rem}
 .more{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:1rem;padding-block:0 1.5rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .more>h2{grid-column:1/-1;font-size:1.25rem;color:var(--fg);font-weight:700;padding-top:.4rem}
 
@@ -207,6 +286,7 @@ button{font:inherit;color:inherit}
 
 @media (max-width:1100px){
   .screen{height:auto}
+  .ops-summary{grid-template-columns:1fr 1fr}
   .linepanel{flex:none}
   .lgrid{height:auto}
   .card{min-height:15rem}
@@ -217,10 +297,38 @@ button{font:inherit;color:inherit}
   .tbl-wrap{overflow-x:auto}
 }
 @media (max-width:560px){
+  .ops-summary{grid-template-columns:1fr}
   .health{grid-template-columns:1fr}
+}
+@media (max-width:800px){
+  .app-shell,.sidebar-collapsed.app-shell{display:block}
+  .sidebar{position:sticky;height:auto;padding:.45rem .65rem;gap:.35rem}
+  .side-brand{padding:.2rem .4rem}
+  .nav-toggle{position:absolute;right:.7rem;top:.45rem}
+  .primary-nav{display:flex;overflow-x:auto;gap:.25rem;padding-bottom:.15rem}
+  .primary-nav a{flex:none;min-height:2.4rem;padding:.35rem .55rem}
+  .primary-nav a[aria-current=page]{box-shadow:inset 0 -3px #f28a1a}
+  .sidebar-collapsed .side-brand span,.sidebar-collapsed .primary-nav .nav-label{display:inline}
+  .sidebar-collapsed .primary-nav a{justify-content:flex-start;padding:.35rem .55rem}
+  .main-content{padding:1rem}
+  .main-area>.stopbar{margin:.5rem 1rem}
+  .line-view .linepanel{min-height:0}
+  .line-view .lgrid{min-height:0}
+}
+@media (max-width:620px){
+  .view-grid,.production-grid,.quality-grid,.system-grid{grid-template-columns:1fr}
+  .system-grid>.sim{grid-column:auto}
+  .fruit-facts{grid-template-columns:1fr 1fr}
+  .page-heading{align-items:flex-start;flex-direction:column}
 }
 @media (prefers-reduced-motion:reduce){
   .beacon.on .lamp{animation:none}
+  .card{transition:none}
+}
+@media (prefers-contrast:more){
+  :root{--muted:#263943;--faint:#405966;--rule:#8fa0aa}
+  .card,.panel,.kpi,.ops-summary article{border-width:2px}
+  .belt-state,.verdict,.pill{font-weight:800}
 }
 
 /* ===== Pantalla vertical (monitor girado 90°, p. ej. 1080 × 1920) =====
@@ -254,86 +362,138 @@ html.vertical .more>.sim{grid-column:1/-1}
 
 </head>
 <body>
-<div class="app">
-<div class="screen">
-  <header class="top">
-    <div class="brand"><b>PackIA Coquimbo</b><span>Estación 5, supervisión y trazabilidad</span></div>
-    <div class="meta"><small>Lote activo</small><strong id="lote">LOTE-2026-11-A</strong></div>
-    <div class="meta"><small>Turno desde</small><strong id="turno">—</strong></div>
-    <div class="belt-state" id="beltState"><i></i><span>Cinta en marcha</span></div>
-    <div class="beacon" id="beacon"><div class="lamp"></div><span>Baliza apagada</span></div>
-    <div class="clock" id="clock">--:--:--</div>
-  </header>
+<a class="skip-link" href="#main-content">Ir al contenido principal</a>
+<div class="app-shell" id="appShell">
+  <aside class="sidebar" aria-label="Navegación principal">
+    <div class="side-brand"><b>E5</b><span>PackIA · Supervisión</span></div>
+    <button class="nav-toggle" id="navToggle" type="button" aria-label="Contraer menú" aria-expanded="true">☰</button>
+    <nav class="primary-nav" aria-label="Secciones del sistema">
+      <a href="#resumen" data-view="resumen" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">Resumen ejecutivo</span></a>
+      <a href="#linea" data-view="linea"><span class="nav-icon" aria-hidden="true">⇢</span><span class="nav-label">Línea y estaciones</span></a>
+      <a href="#produccion" data-view="produccion"><span class="nav-icon" aria-hidden="true">▥</span><span class="nav-label">Producción</span></a>
+      <a href="#calidad" data-view="calidad"><span class="nav-icon" aria-hidden="true">◉</span><span class="nav-label">Calidad</span></a>
+      <a href="#trazabilidad" data-view="trazabilidad"><span class="nav-icon" aria-hidden="true">☷</span><span class="nav-label">Trazabilidad</span></a>
+      <a href="#imagenes-e1" data-view="imagenes-e1"><span class="nav-icon" aria-hidden="true">▧</span><span class="nav-label">Imágenes E1</span></a>
+      <a href="#comunicaciones" data-view="comunicaciones"><span class="nav-icon" aria-hidden="true">⇄</span><span class="nav-label">Comunicaciones HTTP</span></a>
+      <a href="#alertas" data-view="alertas"><span class="nav-icon" aria-hidden="true">!</span><span class="nav-label">Alertas</span><span class="nav-count" id="alertNavCount" aria-label="0 alertas activas">0</span></a>
+      <a href="#sistema" data-view="sistema"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Sistema y simulación</span></a>
+    </nav>
+  </aside>
+  <div class="main-area">
+    <header class="top">
+      <div class="brand"><b>PackIA Coquimbo</b><span>Estación 5, supervisión y trazabilidad</span></div>
+      <div class="meta"><small>Lote activo</small><strong id="lote">LOTE-2026-11-A</strong></div>
+      <div class="meta"><small>Turno desde</small><strong id="turno">—</strong></div>
+      <div class="belt-state" id="beltState"><i></i><span>Cinta en marcha</span></div>
+      <div class="beacon" id="beacon"><div class="lamp"></div><span>Baliza apagada</span></div>
+      <div class="clock" id="clock">--:--:--</div>
+    </header>
+    <div class="stopbar" id="stopbar" hidden>
+      <b>Cinta detenida</b><span id="stopmsg">E6 informa una falla mecánica.</span>
+      <button type="button" id="resumeBtn">Reanudar cinta</button>
+    </div>
 
-  <div class="stopbar" id="stopbar" hidden>
-    <b>Cinta detenida</b>
-    <span id="stopmsg">E6 informa una falla mecánica.</span>
-    <button type="button" id="resumeBtn">Reanudar cinta</button>
+    <main class="main-content" id="main-content">
+      <section class="page-view" id="view-resumen" data-page="resumen" aria-labelledby="title-resumen">
+        <header class="page-heading"><div><h1 id="title-resumen" tabindex="-1">Resumen ejecutivo</h1><p>Estado de operación para el turno actual.</p></div></header>
+        <section class="ops-summary" id="contenido-operativo" aria-label="Resumen ejecutivo operativo" role="region" tabindex="-1" aria-live="polite">
+          <article id="summaryLine"><small>Estado de línea</small><strong id="summaryLineValue">Normal</strong><span id="summaryLineDetail">Sin interrupciones</span></article>
+          <article id="summaryThroughput"><small>Ritmo de salida</small><strong id="summaryThroughputValue">0 mand./h</strong><span id="summaryThroughputDetail">Última hora</span></article>
+          <article id="summaryReject" class="warning"><small>Rechazo</small><strong id="summaryRejectValue">0 %</strong><span id="summaryRejectDetail">Del turno actual</span></article>
+          <article id="summaryAlerts" class="warning"><small>Atención activa</small><strong id="summaryAlertsValue">0 alertas</strong><span id="summaryAlertsDetail">Última hora</span></article>
+        </section>
+        <div class="view-grid" style="margin-top:1rem">
+          <section class="view-card"><h2>Acceso rápido</h2><div class="view-links"><a href="#linea">Ver línea de proceso</a><a href="#produccion">Revisar producción</a><a href="#alertas">Abrir alertas</a></div></section>
+          <section class="view-card"><h2>Lectura del tablero</h2><p>Las cifras del resumen corresponden al turno y a la última hora. Revisa las vistas de Producción, Calidad y Trazabilidad para profundizar en el detalle.</p></section>
+        </div>
+      </section>
+
+      <section class="page-view line-view" id="view-linea" data-page="linea" aria-labelledby="title-linea" hidden>
+        <header class="page-heading"><div><h1 id="title-linea" tabindex="-1">Línea y estaciones</h1><p>Estado en vivo de E1–E6 y avance de la mandarina en proceso.</p></div></header>
+        <section class="linepanel" aria-label="Línea de proceso">
+          <div class="lgrid">
+            <article class="card" id="c-E1"><div class="hd"><div class="code">E1</div><div class="name">Recepción y captura</div><div class="pill">En espera</div></div><div class="bd"></div><div class="ft"><span class="light"></span><span class="a"></span></div></article>
+            <article class="card" id="c-E2"><div class="hd"><div class="code">E2</div><div class="name">Calidad visual</div><div class="pill">En espera</div></div><div class="bd"></div><div class="ft"><span class="light"></span><span class="a"></span></div></article>
+            <article class="card" id="c-E3"><div class="hd"><div class="code">E3</div><div class="name">Clasificación por tamaño</div><div class="pill">En espera</div></div><div class="bd"></div><div class="ft"><span class="light"></span><span class="a"></span></div></article>
+            <article class="card" id="c-E4"><div class="hd"><div class="code">E4</div><div class="name">Decisión comercial</div><div class="pill">En espera</div></div><div class="bd"></div><div class="ft"><span class="light"></span><span class="a"></span></div></article>
+            <article class="card" id="c-E5"><div class="hd"><div class="code">E5</div><div class="name">Registro (este equipo)</div><div class="pill">En espera</div></div><div class="bd"></div><div class="ft"><span class="light"></span><span class="a"></span></div></article>
+            <article class="card" id="c-E6"><div class="hd"><div class="code">E6</div><div class="name">Movimiento de la cinta</div><div class="pill">En espera</div></div><div class="bd"></div><div class="ft"><span class="light"></span><span class="a"></span></div></article>
+            <div class="beltrow" id="beltrow" aria-hidden="true"><div class="track"><div class="rub"><div class="tex" id="tex"></div></div><div class="roll l"></div><div class="roll r"></div></div></div>
+            <div class="gnow" id="gnow" aria-live="polite"><div class="gid" id="gid"><span>M-</span>0000</div><div class="where" id="gwhere">—</div><div class="facts" id="gfacts"></div></div>
+          </div>
+        </section>
+      </section>
+
+      <section class="page-view" id="view-produccion" data-page="produccion" aria-labelledby="title-produccion" hidden>
+        <header class="page-heading"><div><h1 id="title-produccion" tabindex="-1">Producción</h1><p>Volumen, ritmo y pronóstico para dimensionar el desempeño.</p></div></header>
+        <div class="production-grid" aria-label="Indicadores de producción">
+          <div class="kpi"><h2>Mandarinas procesadas por hora</h2><div class="v" id="kFph">0</div><svg class="spark" id="spark" viewBox="0 0 240 52" preserveAspectRatio="none" aria-hidden="true"></svg><div class="s" id="kFphS"></div></div>
+          <div class="kpi featured"><h2>Pronóstico de la próxima hora</h2><div class="v" id="kPred"><small>Sin modelo</small></div><div class="s" id="kPredS">Consultando predicción</div><div class="s" id="kPredFuente"></div></div>
+        </div>
+      </section>
+
+      <section class="page-view" id="view-calidad" data-page="calidad" aria-labelledby="title-calidad" hidden>
+        <header class="page-heading"><div><h1 id="title-calidad" tabindex="-1">Calidad y clasificación</h1><p>Rechazo, categorías comerciales y anomalías detectadas por estación.</p></div></header>
+        <div class="quality-grid" aria-label="Indicadores de calidad">
+          <div class="kpi"><h2>Mandarinas rechazadas</h2><div class="v" id="kRej">0<small>%</small></div><div class="s" id="kRejS"></div><div class="s" id="kAno"></div></div>
+          <div class="kpi"><h2>Distribución por categoría</h2><div class="mix" id="mix"></div><div class="legend" id="legend"></div></div>
+          <div class="kpi"><h2>Anomalías por estación</h2><div class="bars" id="bars"></div></div>
+        </div>
+      </section>
+
+      <section class="page-view" id="view-trazabilidad" data-page="trazabilidad" aria-labelledby="title-trazabilidad" hidden>
+        <header class="page-heading"><div><h1 id="title-trazabilidad" tabindex="-1">Trazabilidad por mandarina</h1><p>Selecciona una fruta para consultar sus lecturas, resultado y anomalías.</p></div><small id="histCount"></small></header>
+        <section class="panel" aria-labelledby="h-hist"><header><h2 id="h-hist">Historial de mandarinas</h2></header>
+          <div class="tbl-wrap"><table class="tbl" aria-label="Últimas mandarinas procesadas">
+            <thead><tr><th scope="col">Mandarina</th><th scope="col">Salida</th><th scope="col" class="r">Diámetro</th><th scope="col">Categoría</th><th scope="col">Estado</th></tr></thead><tbody id="hist"></tbody>
+          </table></div>
+          <section class="fruit-detail" id="fruitDetail" aria-live="polite" hidden></section>
+        </section>
+      </section>
+
+      <section class="page-view" id="view-imagenes-e1" data-page="imagenes-e1" aria-labelledby="title-imagenes-e1" hidden>
+        <header class="page-heading"><div><h1 id="title-imagenes-e1" tabindex="-1">Imágenes de la estación 1</h1><p>Archivos reales enviados a E5, ordenados desde el más reciente.</p></div><button class="detail-close" id="refreshE1Images" type="button">Actualizar imágenes</button></header>
+        <p id="e1ImagesStatus" role="status" aria-live="polite">Consultando imágenes…</p>
+        <div class="image-gallery" id="e1ImageGallery"></div>
+      </section>
+
+      <section class="page-view" id="view-comunicaciones" data-page="comunicaciones" aria-labelledby="title-comunicaciones" hidden>
+        <header class="page-heading"><div><h1 id="title-comunicaciones" tabindex="-1">Comunicaciones HTTP</h1><p>Últimos cinco requests de ingesta recibidos por E5. El historial se reinicia al reiniciar la API.</p></div><button class="detail-close" id="refreshCommunicationLogs" type="button">Actualizar logs</button></header>
+        <p id="communicationStatus" role="status" aria-live="polite">Consultando comunicaciones…</p>
+        <ol class="communication-list" id="communicationEvents"></ol>
+      </section>
+
+      <section class="page-view" id="view-alertas" data-page="alertas" aria-labelledby="title-alertas" hidden>
+        <header class="page-heading"><div><h1 id="title-alertas" tabindex="-1">Centro de alertas</h1><p>Prioriza eventos por criticidad, estación y fruta asociada.</p></div><small id="alCount"></small></header>
+        <div class="filter-row">
+          <label for="alertStation">Estación</label><select id="alertStation"><option value="">Todas</option><option>E1</option><option>E2</option><option>E3</option><option>E4</option><option>E6</option></select>
+          <label for="alertSeverity">Prioridad</label><select id="alertSeverity"><option value="">Todas</option><option value="falla">Crítica</option><option value="alerta">Atención</option><option value="info">Informativa</option></select>
+        </div>
+        <section class="panel" aria-label="Alertas registradas"><ul class="alerts" id="alerts"></ul></section>
+      </section>
+
+      <section class="page-view" id="view-sistema" data-page="sistema" aria-labelledby="title-sistema" hidden>
+        <header class="page-heading"><div><h1 id="title-sistema" tabindex="-1">Sistema y simulación</h1><p>Salud del equipo, rendimiento de etapas y herramientas de prueba.</p></div></header>
+        <div class="system-grid">
+          <section class="panel" aria-labelledby="h-sys"><header><h2 id="h-sys">Equipo Raspberry Pi 5</h2><small id="uptime"></small></header><div class="health" id="health"></div></section>
+          <div class="kpi"><h2>Tiempo por etapa</h2><div class="seq" id="seq"></div><div class="s" id="seqS"></div></div>
+          <section class="panel sim" aria-label="Controles de simulación">
+            <header><h2>Entorno de demostración</h2></header>
+            <span>Estos controles solo modifican la simulación local, no afectan las estaciones físicas.</span>
+            <div class="btns">
+              <button type="button" id="bFail">Simular falla de cinta</button>
+              <button type="button" id="bE3" aria-pressed="false">Cortar señal de E3</button>
+              <button type="button" id="bLow" aria-pressed="false">Bajar confianza de E2</button>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
   </div>
-
-  <section class="linepanel" aria-label="Línea de proceso">
-    <div class="lgrid">
-      <article class="card" id="c-E1"><div class="hd"><div class="code">E1</div><div class="name">Recepción y captura</div><div class="pill">En espera</div></div><div class="bd"></div><div class="ft"><span class="light"></span><span class="a"></span></div></article>
-      <article class="card" id="c-E2"><div class="hd"><div class="code">E2</div><div class="name">Calidad visual</div><div class="pill">En espera</div></div><div class="bd"></div><div class="ft"><span class="light"></span><span class="a"></span></div></article>
-      <article class="card" id="c-E3"><div class="hd"><div class="code">E3</div><div class="name">Clasificación por tamaño</div><div class="pill">En espera</div></div><div class="bd"></div><div class="ft"><span class="light"></span><span class="a"></span></div></article>
-      <article class="card" id="c-E4"><div class="hd"><div class="code">E4</div><div class="name">Decisión comercial</div><div class="pill">En espera</div></div><div class="bd"></div><div class="ft"><span class="light"></span><span class="a"></span></div></article>
-      <article class="card" id="c-E5"><div class="hd"><div class="code">E5</div><div class="name">Registro (este equipo)</div><div class="pill">En espera</div></div><div class="bd"></div><div class="ft"><span class="light"></span><span class="a"></span></div></article>
-      <article class="card" id="c-E6"><div class="hd"><div class="code">E6</div><div class="name">Movimiento de la cinta</div><div class="pill">En espera</div></div><div class="bd"></div><div class="ft"><span class="light"></span><span class="a"></span></div></article>
-
-      <div class="beltrow" id="beltrow" aria-hidden="true">
-        <div class="track"><div class="rub"><div class="tex" id="tex"></div></div><div class="roll l"></div><div class="roll r"></div></div>
-      </div>
-      <div class="gnow" id="gnow" aria-live="polite">
-        <div class="gid" id="gid"><span>M-</span>0000</div>
-        <div class="where" id="gwhere">—</div>
-        <div class="facts" id="gfacts"></div>
-      </div>
-    </div>
-  </section>
-
-  <div class="lower">
-    <section class="panel" aria-labelledby="h-hist">
-      <header><h2 id="h-hist">Últimas mandarinas</h2><small id="histCount"></small></header>
-      <div class="tbl-wrap">
-        <table class="tbl">
-          <thead><tr><th>Mandarina</th><th>Salida</th><th class="r">Diámetro</th><th>Categoría</th><th>Estado</th></tr></thead>
-          <tbody id="hist"></tbody>
-        </table>
-      </div>
-    </section>
-    <section class="panel" aria-labelledby="h-al">
-      <header><h2 id="h-al">Alertas</h2><small id="alCount"></small></header>
-      <ul class="alerts" id="alerts"></ul>
-    </section>
-    <div class="kgrid" aria-label="Indicadores del turno">
-      <div class="kpi"><h2>Mandarinas por hora</h2><div class="v" id="kFph">0</div><svg class="spark" id="spark" viewBox="0 0 240 52" preserveAspectRatio="none" aria-hidden="true"></svg><div class="s" id="kFphS"></div></div>
-      <div class="kpi"><h2>Mandarinas rechazadas</h2><div class="v" id="kRej">0<small>%</small></div><div class="s" id="kRejS"></div><div class="s" id="kAno"></div></div>
-      <div class="kpi"><h2>Categoría final</h2><div class="mix" id="mix"></div><div class="legend" id="legend"></div></div>
-      <div class="kpi"><h2>Anomalías por estación</h2><div class="bars" id="bars"></div></div>
-    </div>
-  </div>
-</div>
-
-<section class="more" aria-label="Equipo y simulación">
-  <h2>Equipo y simulación</h2>
-  <section class="panel" aria-labelledby="h-sys">
-    <header><h2 id="h-sys">Raspberry Pi 5</h2><small id="uptime"></small></header>
-    <div class="health" id="health"></div>
-  </section>
-  <div class="kpi"><h2>Tiempo por etapa</h2><div class="seq" id="seq"></div><div class="s" id="seqS"></div></div>
-  <section class="panel sim" aria-label="Controles de simulación">
-    <header><h2>Simulación</h2></header>
-    <span>Modo simulación: los datos se generan en este equipo, no vienen de las estaciones.</span>
-    <div class="btns">
-      <button type="button" id="bFail">Simular falla de cinta</button>
-      <button type="button" id="bE3" aria-pressed="false">Cortar señal de E3</button>
-      <button type="button" id="bLow" aria-pressed="false">Bajar confianza de E2</button>
-    </div>
-  </section>
-</section>
 </div>
 
 <script src="sim.js"></script>
+<script src="api.js"></script>
 <script src="app.js"></script>
 
 </body>

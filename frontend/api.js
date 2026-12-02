@@ -87,9 +87,21 @@
     getEstaciones: function () {
       return request("estaciones", "/api/v1/estaciones/estado");
     },
+    /* Pronóstico entrenado; puede devolver 503 mientras no exista un modelo. */
+    getPredicciones: function () {
+      return request("predicciones", "/api/v1/predicciones");
+    },
     /* Trazabilidad completa de una mandarina. */
     getFruta: function (idFruta) {
       return request("fruta", "/api/v1/frutas/" + enc(idFruta));
+    },
+    getImagenesE1: function () {
+      if (mode !== "api") return Promise.reject(new Error("Las imágenes requieren conexión con la API real"));
+      return getJSON(base + "/api/v1/imagenes-e1?limit=50");
+    },
+    getComunicaciones: function () {
+      if (mode !== "api") return Promise.reject(new Error("Los logs requieren conexión con la API real"));
+      return getJSON(base + "/api/v1/sistema/comunicaciones?limit=5");
     }
   };
 })();

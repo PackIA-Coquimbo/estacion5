@@ -168,12 +168,58 @@ const render={
     const secs=Math.round((Date.now()-m.realT0)/1000);
     $("gfacts").innerHTML=`<span>Entró <b>${hhmmss(m.realT0)}</b></span><span><b>${secs} s</b> en línea</span>${m.d.E3?`<span><b>${m.d.E3.diametro_mm} mm</b></span>`:""}<span class="verdict ${fin==="proceso"?"":fin}">${EST[fin][1]}</span>`},
   hist(){
-    $("hist").innerHTML=S.hist.slice(0,document.documentElement.classList.contains("vertical")?11:12).map(m=>{const e=EST[m.estado],d=m.d;
-      return `<tr class="${m.id===S.freshId?"fresh":""}"><td class="id">${m.id}</td><td>${hhmmss(m.out)}</td><td class="r">${d.E3?d.E3.diametro_mm+" mm":"—"}</td><td>${catChip(d.E4&&d.E4.categoria_final)}</td><td><span class="est"><span class="light ${e[0]}"></span>${e[1]}</span></td></tr>`}).join("");
+    $("hist").innerHTML=S.hist.slice(0,100).map(m=>{const e=EST[m.estado],d=m.d;
+      return `<tr class="${m.id===S.freshId?"fresh":""}"><td class="id"><button type="button" class="fruit-link" data-fruit-id="${esc(m.id)}">${esc(m.id)}</button></td><td>${hhmmss(m.out)}</td><td class="r">${d.E3?d.E3.diametro_mm+" mm":"—"}</td><td>${catChip(d.E4&&d.E4.categoria_final)}</td><td><span class="est"><span class="light ${e[0]}"></span>${e[1]}</span></td></tr>`}).join("");
     $("histCount").textContent=`${num(S.hist.length)} mandarinas en el turno`},
+  openFruit(id){
+    const m=S.hist.find(f=>f.id===id);if(!m)return;
+    const d=m.d,category=d.E4&&CAT[d.E4.categoria_final]?CAT[d.E4.categoria_final][0]:"Sin clasificación";
+    const facts=[
+      ["Lote", "LOTE-2026-11-A"],["Estado",EST[m.estado][1]],
+      ["Ingreso",hhmmss(m.realT0)],["Salida",hhmmss(m.out)],
+      ["Imagen E1",d.E1?(d.E1.validez_imagen?"Válida":"No válida"):"Sin dato"],
+      ["Captura E1",d.E1?t(d.E1.estado_captura):"Sin dato"],
+      ["Posición E1",d.E1?(d.E1.posicion_correcta?"Correcta":"Incorrecta"):"Sin dato"],
+      ["Calidad visual",d.E2?t(d.E2.calidad_visual):"Sin dato"],
+      ["Confianza visual",d.E2?dec(d.E2.confianza_visual,2):"Sin dato"],
+      ["Defectos",d.E2&&d.E2.defectos_detectados.length?defs(d.E2.defectos_detectados):"Ninguno"],
+      ["Diámetro",d.E3?`${d.E3.diametro_mm} mm`:"Sin dato"],
+      ["Tamaño",d.E3?t(d.E3.tamano):"Sin dato"],
+      ["Categoría final",category],
+      ["Probabilidad",d.E4?dec(d.E4.probabilidad,2):"Sin dato"],
+      ["Revisión manual",d.E4?(d.E4.requiere_revision_manual?"Sí":"No"):"Sin dato"],
+      ["Alertas",String(m.an.length)]
+    ];
+    $("fruitDetail").innerHTML=`<header><h2>Detalle de ${esc(m.id)}</h2><button type="button" class="detail-close" id="closeFruitDetail">Cerrar detalle</button></header><dl class="fruit-facts">${facts.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl><p class="s" style="margin-top:.75rem">${m.an.length?m.an.map(a=>`${esc(a[2])}: ${esc(a[1])}`).join(" · "):"Sin anomalías registradas"}</p>`;
+    $("fruitDetail").hidden=false;
+    $("closeFruitDetail").addEventListener("click",()=>{$("fruitDetail").hidden=true});
+  },
   alerts(){
-    $("alerts").innerHTML=S.alerts.slice(0,8).map(a=>`<li class="${a.sev}"><span class="when">${hhmm(a.t)}</span><span class="msg">${esc(a.msg.charAt(0).toUpperCase()+a.msg.slice(1))}</span><span class="who">${a.st} (${NAMES[a.st].toLowerCase()})${a.ref?", "+a.ref:""}</span></li>`).join("");
+    const station=$("alertStation").value,severity=$("alertSeverity").value;
+    const rows=S.alerts.filter(a=>(!station||a.st===station)&&(!severity||a.sev===severity));
+    $("alerts").innerHTML=rows.map(a=>{const label=a.sev==="falla"?"Falla":a.sev==="info"?"Informativa":"Atención";
+      return `<li class="${a.sev}"><span class="when">${hhmm(a.t)}</span><span class="msg"><span class="sev-label">${label}</span>${esc(a.msg.charAt(0).toUpperCase()+a.msg.slice(1))}</span><span class="who">${a.st} (${NAMES[a.st].toLowerCase()})${a.ref?", "+esc(a.ref):""}</span></li>`}).join("");
+    if(!rows.length)$("alerts").innerHTML="<li class=\"info\"><span class=\"msg\">No hay alertas para estos filtros.</span></li>";
     const h=Date.now()-3600e3;$("alCount").textContent=S.alerts.filter(a=>a.sev!=="info"&&a.t>h).length+" en la última hora"},
+  summary(){
+    const now=Date.now(),recent=S.hist.filter(m=>m.out>now-3600e3);
+    const rejected=S.hist.filter(m=>m.d.E4&&m.d.E4.categoria_final==="rechazo").length;
+    const total=Math.max(1,S.hist.length);
+    const active=S.alerts.filter(a=>a.sev!=="info"&&a.t>now-3600e3).length;
+    const critical=S.alerts.filter(a=>a.sev==="falla"&&a.st==="E6"&&a.t>now-3600e3).length;
+    $("alertNavCount").textContent=String(active);
+    $("alertNavCount").setAttribute("aria-label",`${active} alertas activas`);
+    $("alertNavCount").hidden=active===0;
+    $("summaryLineValue").textContent=S.running?"Operando normalmente":"Línea detenida";
+    $("summaryLineDetail").textContent=S.running?(critical?"Revisar E6":"Todas las estaciones visibles"):"Reanudar desde controles";
+    $("summaryLine").className=S.running?(critical?"warning":""): "danger";
+    $("summaryThroughputValue").textContent=`${num(recent.length)} mand./h`;
+    $("summaryThroughputDetail").textContent=recent.length>1?`Una cada ${Math.round(3600/recent.length)} s en promedio`:"Sin suficiente actividad";
+    $("summaryRejectValue").textContent=`${dec(rejected/total*100)} %`;
+    $("summaryRejectDetail").textContent=`${rejected} de ${num(S.hist.length)} frutas del turno`;
+    $("summaryAlertsValue").textContent=`${active} ${active===1?"alerta":"alertas"}`;
+    $("summaryAlertsDetail").textContent=critical?`${critical} falla(s) en E6`:"Última hora";
+    $("summaryAlerts").className=critical?"danger":active?"warning":""},
   kpis(){
     const now=Date.now(),H=S.hist,last=H.filter(m=>m.out>now-3600e3);
     $("kFph").innerHTML=`${num(last.length)}<small>mandarinas</small>`;
@@ -205,13 +251,121 @@ const render={
       ["Memoria",`${dec(p.ram)}/4 GB`],["Disco","14 %"]
     ].map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join("");
     const up=Date.now()-S.shiftStart;$("uptime").textContent=`Encendida hace ${Math.floor(up/3600e3)} h ${Math.floor(up%3600e3/60e3)} min`},
+  prediction(){
+    if(!window.E5Api||E5Api.mode==="sim")return;
+    E5Api.getPredicciones().then(modelo=>{
+      const p=modelo.pronostico_siguiente_hora||{};
+      $("kPred").innerHTML=`${num(Math.round(p.frutas_por_hora||0))}<small>frutas/h</small>`;
+      $("kPredS").textContent=`${dec(p.porcentaje_rechazo||0)} % rechazo proyectado`;
+      $("kPredFuente").textContent=modelo.fuente_demostrativa?
+        "Modelo demostrativo externo":
+        "Modelo entrenado con datos de E5";
+    }).catch(()=>{
+      $("kPred").innerHTML=`<small>Sin modelo</small>`;
+      $("kPredS").textContent="Se requieren datos reales de E5";
+      $("kPredFuente").textContent="Pronóstico no disponible";
+    })},
   top(){
     $("clock").textContent=hhmmss(Date.now());$("turno").textContent=hhmm(S.shiftStart);
     const bs=$("beltState");bs.classList.toggle("stop",!S.running);bs.querySelector("span").textContent=S.running?"Cinta en marcha":"Cinta detenida";
     const bc=$("beacon");bc.classList.toggle("on",S.e6==="falla_mecanica");bc.querySelector("span").textContent=S.e6==="falla_mecanica"?"Baliza y sirena activas":"Baliza apagada";
     const was=$("stopbar").hidden;$("stopbar").hidden=S.running;if(was!==S.running){requestAnimationFrame(marks)}},
-  all(){render.cards();render.gnow();render.hist();render.alerts();render.kpis();render.top()}
+  all(){render.cards();render.gnow();render.hist();render.alerts();render.kpis();render.summary();render.top()}
 };
+
+/* ---------- navegación y vistas de detalle ---------- */
+function fechaComunicacion(value){
+  const date=new Date(value);
+  return Number.isNaN(date.getTime())?"Fecha no disponible":date.toLocaleString("es-CL");
+}
+function loadE1Images(){
+  const status=$("e1ImagesStatus"),gallery=$("e1ImageGallery");
+  status.textContent="Actualizando galería…";
+  return E5Api.getImagenesE1().then(data=>{
+    gallery.replaceChildren();
+    data.imagenes.forEach(item=>{
+      const card=document.createElement("article");
+      card.className="image-card";
+      const image=document.createElement("img");
+      image.src=E5Api.base+"/api/v1/imagenes-e1/"+encodeURIComponent(item.id_imagen);
+      image.alt=`Imagen real de ${item.id_fruta}, recibida desde E1`;
+      image.loading="lazy";
+      const info=document.createElement("p");
+      info.textContent=`${item.id_fruta} · ${fechaComunicacion(item.recibida_en)} · ${num(item.size_bytes)} bytes`;
+      card.append(image,info);
+      gallery.append(card);
+    });
+    status.textContent=data.total
+      ?`Se muestran ${data.imagenes.length} de ${data.total} imágenes conservadas.`
+      :"No hay imágenes reales de E1 almacenadas todavía.";
+  }).catch(error=>{
+    status.textContent=`No se pudieron cargar las imágenes: ${error.message}`;
+  });
+}
+function loadCommunicationLogs(){
+  const status=$("communicationStatus"),list=$("communicationEvents");
+  status.textContent="Actualizando logs…";
+  return E5Api.getComunicaciones().then(data=>{
+    list.replaceChildren();
+    data.eventos.forEach(event=>{
+      const row=document.createElement("li");
+      row.className="communication-event";
+      const header=document.createElement("header");
+      header.textContent=`${fechaComunicacion(event.timestamp)} · ${event.station} · ${event.method} ${event.path} · HTTP ${event.status}`;
+      const meta=document.createElement("p");
+      meta.textContent=`${event.duration_ms} ms · ${event.content_type||"sin tipo"} · ${num(event.body_bytes)} bytes${event.body_truncated?" · payload omitido por superar 64 KiB":""}`;
+      const details=document.createElement("details");
+      const summary=document.createElement("summary");
+      summary.textContent="Ver payload JSON";
+      const payload=document.createElement("pre");
+      payload.textContent=event.payload===null
+        ?"Payload JSON no disponible; la carga puede ser multipart o no ser JSON válido."
+        :JSON.stringify(event.payload,null,2);
+      details.append(summary,payload);
+      row.append(header,meta,details);
+      list.append(row);
+    });
+    status.textContent=data.eventos.length
+      ?`Mostrando ${data.eventos.length} de hasta ${data.limite} requests recientes.`
+      :"Aún no se han recibido requests de ingesta desde que inició la API.";
+  }).catch(error=>{
+    status.textContent=`No se pudieron cargar los logs: ${error.message}`;
+  });
+}
+const viewNames=["resumen","linea","produccion","calidad","trazabilidad","imagenes-e1","comunicaciones","alertas","sistema"];
+function showView(focusHeading){
+  const requested=location.hash.slice(1);
+  const name=viewNames.includes(requested)?requested:"resumen";
+  viewNames.forEach(view=>{
+    const active=view===name;
+    $("view-"+view).hidden=!active;
+    const link=document.querySelector(`.primary-nav a[data-view="${view}"]`);
+    if(active)link.setAttribute("aria-current","page");
+    else link.removeAttribute("aria-current");
+  });
+  document.title=`${name==="resumen"?"Resumen ejecutivo":$("title-"+name).textContent} · Estación 5`;
+  if(name==="linea")requestAnimationFrame(marks);
+  if(name==="trazabilidad")render.hist();
+  if(name==="imagenes-e1")loadE1Images();
+  if(name==="comunicaciones")loadCommunicationLogs();
+  if(name==="alertas")render.alerts();
+  if(focusHeading)$("title-"+name).focus();
+}
+addEventListener("hashchange",()=>showView(true));
+if(!viewNames.includes(location.hash.slice(1)))history.replaceState(null,"","#resumen");
+showView(false);
+$("navToggle").addEventListener("click",()=>{
+  const collapsed=$("appShell").classList.toggle("sidebar-collapsed");
+  $("navToggle").setAttribute("aria-expanded",String(!collapsed));
+  $("navToggle").setAttribute("aria-label",collapsed?"Expandir menú":"Contraer menú");
+});
+$("hist").addEventListener("click",event=>{
+  const button=event.target.closest("[data-fruit-id]");
+  if(button)render.openFruit(button.dataset.fruitId);
+});
+["alertStation","alertSeverity"].forEach(id=>$(id).addEventListener("change",()=>render.alerts()));
+$("refreshE1Images").addEventListener("click",loadE1Images);
+$("refreshCommunicationLogs").addEventListener("click",loadCommunicationLogs);
 
 /* ---------- controles de simulación ---------- */
 function failBelt(){if(!S.running)return;const ph=S.ph;const at=ph.t==="proc"?"E"+(ph.k+1):ph.t==="move"&&ph.to!=="exit"?"E"+(ph.to+1):"E4";
@@ -228,13 +382,18 @@ $("bLow").onclick=e=>{S.lowconf=!S.lowconf;e.target.setAttribute("aria-pressed",
 
 /* ---------- arranque ---------- */
 setInterval(()=>{if(S.running&&!S.moving&&Date.now()-S.last.E6.t>20e3)sim.e6send("normal",false)},1000);
-setInterval(()=>{render.cards();render.gnow();render.top();sim.pasoPi();render.health()},1000);
+setInterval(()=>{render.cards();render.gnow();render.top();render.summary();sim.pasoPi();render.health()},1000);
 setInterval(()=>render.kpis(),5000);
+setInterval(()=>{
+  if(location.hash==="#imagenes-e1")loadE1Images();
+  if(location.hash==="#comunicaciones")loadCommunicationLogs();
+},15000);
 addEventListener("resize",marks);
 addEventListener("orientacion",()=>{render.hist();requestAnimationFrame(marks)});
 /* Si cambia el tamaño de la fila de la cinta o de una tarjeta por otra causa, se vuelve a medir. */
 if(window.ResizeObserver){const ro=new ResizeObserver(()=>marks());ro.observe(beltrow);for(let k=1;k<=4;k++)ro.observe($("c-E"+k))}
 sim.pasoPi();render.all();render.health();marks();startFruit();
+render.prediction();
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(marks);
 try{navigator.wakeLock&&navigator.wakeLock.request("screen").catch(()=>{})}catch(e){}
 })();
