@@ -3,20 +3,36 @@ import hashlib
 import json
 import logging
 import os
+import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi import (
+    Depends,
+    FastAPI,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    UploadFile,
+    status,
+)
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.communication_logs import (
+    COMMUNICATION_LOG_LIMIT,
+    CommunicationLogMiddleware,
+    recent_communication_logs,
+)
 from app.config import (
     ALMACENAMIENTO_ALERTA_PORCENTAJE,
     CORS_ORIGINS,
@@ -26,13 +42,24 @@ from app.config import (
     VENTANA_CONFIANZA,
 )
 from app.db import DATABASE_PATH, SessionLocal, crear_tablas, get_db
-from app.models import Alerta, EventoCinta, Fruta, Lectura, Lote
+from app.models import Alerta, EventoCinta, Fruta, ImagenE1, Lectura, Lote
 from app.reglas import AlertaEvaluada, evaluar, evaluar_sin_senal
 from app.schemas import E1Payload, E2Payload, E3Payload, E4Payload, E6Payload
 
 
 logger = logging.getLogger(__name__)
 PayloadIngesta = E1Payload | E2Payload | E3Payload | E4Payload | E6Payload
+IMAGE_E1_DIR = DATABASE_PATH.parent / "imagenes_e1"
+MAX_IMAGE_SIZE_BYTES = 10 * 1024 * 1024
+MAX_E1_IMAGES = 500
+IMAGE_FORMATS = {
+    "image/jpeg": (".jpg", lambda data: data.startswith(b"\xff\xd8\xff")),
+    "image/png": (".png", lambda data: data.startswith(b"\x89PNG\r\n\x1a\n")),
+    "image/webp": (
+        ".webp",
+        lambda data: data.startswith(b"RIFF") and data[8:12] == b"WEBP",
+    ),
+}
 MODELO_PREDICCION_PATH = Path(
     os.getenv(
         "E5_MODELO_PREDICCION",
@@ -69,6 +96,7 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH"],
     allow_headers=["*"],
 )
+app.add_middleware(CommunicationLogMiddleware)
 
 
 def _insertar(tabla, valores: dict[str, Any], session: Session):
@@ -376,6 +404,188 @@ def _guardar_lectura(session: Session, payload: PayloadIngesta) -> dict:
 @app.post("/api/v1/ingest/e1", status_code=status.HTTP_201_CREATED, tags=["Ingesta"])
 def ingest_e1(payload: E1Payload, session: Session = Depends(get_db)):
     return _guardar_lectura(session, payload)
+
+
+def _imagen_a_dict(imagen: ImagenE1) -> dict:
+    return {
+        "id_imagen": imagen.id_imagen,
+        "id_lote": imagen.id_lote,
+        "id_fruta": imagen.id_fruta,
+        "mime_type": imagen.mime_type,
+        "size_bytes": imagen.size_bytes,
+        "recibida_en": imagen.recibida_en,
+        "url": f"/api/v1/imagenes-e1/{imagen.id_imagen}",
+    }
+
+
+@app.post(
+    "/api/v1/ingest/e1/imagen",
+    status_code=status.HTTP_201_CREATED,
+    tags=["Ingesta"],
+)
+async def ingest_imagen_e1(
+    id_lote: str = Form(min_length=1, max_length=50),
+    id_fruta: str = Form(min_length=1, max_length=100),
+    imagen: UploadFile = File(...),
+    session: Session = Depends(get_db),
+):
+    fruta = session.get(Fruta, id_fruta)
+    if fruta is None or fruta.id_lote != id_lote:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Registra primero la fruta E1 con este lote antes de subir la imagen",
+        )
+
+    formato = IMAGE_FORMATS.get(imagen.content_type or "")
+    if formato is None:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="Formato no admitido; usa JPEG, PNG o WebP",
+        )
+
+    contenido = await imagen.read(MAX_IMAGE_SIZE_BYTES + 1)
+    await imagen.close()
+    if not contenido:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La imagen está vacía",
+        )
+    if len(contenido) > MAX_IMAGE_SIZE_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="La imagen supera el máximo de 10 MiB",
+        )
+
+    extension, validar_firma = formato
+    if not validar_firma(contenido):
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail="El contenido no coincide con el formato declarado",
+        )
+
+    sha256 = hashlib.sha256(contenido).hexdigest()
+    existente = session.scalar(
+        select(ImagenE1).where(
+            ImagenE1.id_fruta == id_fruta,
+            ImagenE1.sha256 == sha256,
+        )
+    )
+    if existente is not None:
+        return {**_imagen_a_dict(existente), "duplicado": True}
+
+    id_imagen = uuid.uuid4().hex
+    nombre_archivo = f"{id_imagen}{extension}"
+    IMAGE_E1_DIR.mkdir(parents=True, exist_ok=True)
+    ruta_archivo = IMAGE_E1_DIR / nombre_archivo
+    try:
+        ruta_archivo.write_bytes(contenido)
+    except OSError as error:
+        logger.exception("No se pudo guardar una imagen recibida desde E1")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No se pudo guardar la imagen en el servidor",
+        ) from error
+
+    registro = ImagenE1(
+        id_imagen=id_imagen,
+        id_lote=id_lote,
+        id_fruta=id_fruta,
+        nombre_archivo=nombre_archivo,
+        mime_type=imagen.content_type,
+        size_bytes=len(contenido),
+        sha256=sha256,
+    )
+    try:
+        session.add(registro)
+        session.flush()
+        antiguas = session.scalars(
+            select(ImagenE1)
+            .order_by(ImagenE1.recibida_en.desc(), ImagenE1.id_imagen.desc())
+            .offset(MAX_E1_IMAGES)
+        ).all()
+        for antigua in antiguas:
+            session.delete(antigua)
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        ruta_archivo.unlink(missing_ok=True)
+        existente = session.scalar(
+            select(ImagenE1).where(
+                ImagenE1.id_fruta == id_fruta,
+                ImagenE1.sha256 == sha256,
+            )
+        )
+        if existente is not None:
+            return {**_imagen_a_dict(existente), "duplicado": True}
+        logger.exception("Conflicto al registrar una imagen de E1")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No se pudo registrar la imagen por un conflicto de datos",
+        ) from error
+    except SQLAlchemyError as error:
+        session.rollback()
+        ruta_archivo.unlink(missing_ok=True)
+        logger.exception("No se pudo registrar una imagen de E1")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No se pudo registrar la imagen en la base de datos",
+        ) from error
+
+    for antigua in antiguas:
+        try:
+            (IMAGE_E1_DIR / antigua.nombre_archivo).unlink(missing_ok=True)
+        except OSError:
+            logger.exception(
+                "No se pudo eliminar la imagen antigua %s",
+                antigua.id_imagen,
+            )
+
+    return {**_imagen_a_dict(registro), "duplicado": False}
+
+
+@app.get("/api/v1/imagenes-e1", tags=["Consultas"])
+def listar_imagenes_e1(
+    limit: int = Query(default=50, ge=1, le=MAX_E1_IMAGES),
+    session: Session = Depends(get_db),
+):
+    imagenes = session.scalars(
+        select(ImagenE1)
+        .order_by(ImagenE1.recibida_en.desc(), ImagenE1.id_imagen.desc())
+        .limit(limit)
+    ).all()
+    total = session.scalar(select(func.count()).select_from(ImagenE1)) or 0
+    return {"total": total, "imagenes": [_imagen_a_dict(i) for i in imagenes]}
+
+
+@app.get("/api/v1/imagenes-e1/{id_imagen}", tags=["Consultas"])
+def obtener_imagen_e1(
+    id_imagen: str,
+    session: Session = Depends(get_db),
+):
+    imagen = session.get(ImagenE1, id_imagen)
+    if imagen is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No existe la imagen solicitada",
+        )
+    ruta_archivo = (IMAGE_E1_DIR / imagen.nombre_archivo).resolve()
+    if ruta_archivo.parent != IMAGE_E1_DIR.resolve() or not ruta_archivo.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El archivo de imagen no está disponible",
+        )
+    return FileResponse(ruta_archivo, media_type=imagen.mime_type)
+
+
+@app.get("/api/v1/sistema/comunicaciones", tags=["Sistema"])
+def consultar_comunicaciones(
+    limit: int = Query(default=COMMUNICATION_LOG_LIMIT, ge=1, le=COMMUNICATION_LOG_LIMIT),
+):
+    return {
+        "total": len(recent_communication_logs(COMMUNICATION_LOG_LIMIT)),
+        "limite": COMMUNICATION_LOG_LIMIT,
+        "eventos": recent_communication_logs(limit),
+    }
 
 
 @app.post("/api/v1/ingest/e2", status_code=status.HTTP_201_CREATED, tags=["Ingesta"])

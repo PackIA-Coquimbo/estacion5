@@ -2,7 +2,11 @@
 
 **Objetivo:** que las estaciones E1, E2, E3, E4 y E6 envíen sus mensajes a E5 (Raspberry Pi 5) por la red del proyecto, de forma estable y lista para la demo.
 **Jornada de conexiones:** miércoles 18 de noviembre de 2026, con **todo el equipo** (Gabriel, Maicol y Christian). Todas las fases se hacen en conjunto.
-**Base técnica:** [`conexion-estaciones.md`](conexion-estaciones.md) (cómo se comunican y por qué cable) · maqueta: [`conexion-estaciones.html`](conexion-estaciones.html) · contratos: [`../formato_datos/`](../formato_datos/).
+**Documentación vigente:** la [guía de conexión e integración v3](../integracion/guia-api-e5.md) reúne la red, el contrato y el envío/consulta de datos. Este plan conserva los pasos detallados para el router, la Raspberry Pi y el cableado; la [configuración física registrada](../avance/registro-conexiones.md) indica qué se hizo realmente. Maqueta: [`conexion-estaciones.html`](conexion-estaciones.html).
+
+> El contenido de este plan puede incluir tareas pendientes o pasos históricos.
+> Antes de conectar estaciones físicas, confirma en el registro que la Pi y la
+> API están disponibles en `192.168.0.10`.
 
 ---
 
@@ -172,7 +176,7 @@ En **Advanced → Wireless → Wireless Settings**:
 
 ## 4. Fase 2 — Pi en la red con la API · Responsables: todos
 
-> **Avance:** el 25 de noviembre se grabó la microSD con un adaptador SD y se siguió el plan original (microSD y Pi por cable). La idea del pendrive y la Wi-Fi provisoria del 18 ya no se usa. Detalle y pendientes en [`../avance/registro-conexiones.md`](../avance/registro-conexiones.md), sección 4.
+> **Último estado físico registrado (27 de noviembre de 2026):** la microSD falló y la instalación de la Pi debe repetirse con una tarjeta nueva. La idea del pendrive y la Wi-Fi provisoria del 18 ya no se usa. Confirma el estado actual y los pasos ya realizados en [`../avance/registro-conexiones.md`](../avance/registro-conexiones.md), sección 4.
 
 ### 2.1 Preparar la tarjeta microSD (en un notebook)
 
@@ -438,7 +442,7 @@ Envíale a cada estación este mensaje (cambiando `eX` y `EX`):
 > - Encabezado: `Content-Type: application/json`
 > - Formato: el contrato v3 de `docs/formato_datos/EX.json` (un mensaje por mandarina). Guía con ejemplos: `docs/integracion/guia-api-e5.md`.
 > - Respuestas: `201` es aceptado; `422` es un mensaje con formato incorrecto (el texto de la respuesta dice qué campo falla); un error de conexión significa que no llegó.
-> - Si no llega o no hay respuesta en 5 s, guarda el mensaje y reintenta cada 2 s, hasta 5 veces.
+> - Política recomendada para el emisor: usar timeout finito, guardar el mensaje pendiente y reintentar el mismo JSON sin cambiar el timestamp. La API no almacena mensajes que no recibió ni implementa la cola de reintentos.
 
 ### 4.5 Prueba de cada estación
 
@@ -624,4 +628,4 @@ Completar al terminar cada fase. **Sin contraseñas.**
 | Qué estaciones ocupan los 3 puertos LAN libres mientras no hay switch | Todos, después de completar la tabla 4.1 |
 | Si el router se conecta a internet durante la demo | Todos |
 | Dónde se guardan las contraseñas y el respaldo del router | Todos |
-| Si se usa la clave `X-API-Key` en la primera demo | Todos |
+| MAC, IP reservada y tipo de conexión de cada estación | Responsable de cada estación |

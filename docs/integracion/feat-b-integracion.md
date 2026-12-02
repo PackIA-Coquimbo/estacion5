@@ -6,6 +6,12 @@
 
 > **Resumen:** esta rama deja a E5 lista para integrarse **sin depender de que las otras estaciones estén listas**. Cierra los contratos de datos v2 (por grupo y por fruta), agrega un **simulador** que imita a E1–E4 y E6, una batería de **tests** que protege los contratos y la API, y deja **Docker** preparado tanto para desarrollo como para la Raspberry Pi 5.
 
+> **Documento histórico:** describe el contrato v2 y el estado del proyecto al
+> 13 de noviembre de 2026. No usar sus payloads, endpoints ni tareas pendientes
+> para integrar estaciones. El contrato vigente es v3 en
+> [`../formato_datos/README.md`](../formato_datos/README.md); para conectar,
+> enviar y consultar datos, usar la [guía operativa](guia-api-e5.md).
+
 ---
 
 ## 1. ¿Qué problema resuelve?
