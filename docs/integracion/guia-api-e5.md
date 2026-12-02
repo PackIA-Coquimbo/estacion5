@@ -1,21 +1,102 @@
-# Guía de integración con la API de E5
+# Guía de conexión e integración con E5
 
-**Contrato activo:** v3, una mandarina por mensaje. Los JSON de
-[`docs/formato_datos/`](../formato_datos/README.md) son la fuente de verdad.
-**Transporte:** HTTP + JSON sobre la red local de la planta.
+Guía operativa para conectar E1, E2, E3, E4 y E6 a la Raspberry Pi que ejecuta
+la API de E5, enviar lecturas con el contrato v3 y consultar los datos
+consolidados.
 
-## Conexión
+- **Contrato vigente:** v3, una mandarina por mensaje. Los JSON de
+  [`docs/formato_datos/`](../formato_datos/README.md) son la fuente de verdad.
+- **Red prevista:** router `192.168.0.1`; E5 `192.168.0.10`; API HTTP puerto
+  `8000`.
+- **Documentos relacionados:** [plan detallado del router y la Pi](../plan/plan-conexiones.md),
+  [registro de la configuración física](../avance/registro-conexiones.md) y
+  [diagramas de conexión](../plan/conexion-estaciones.html).
 
-En la Raspberry Pi la URL será `http://192.168.0.10:8000`. En desarrollo:
-`http://localhost:8000`. E5 no tiene autenticación; la API debe quedar en la
-LAN de la planta y **no** debe publicarse mediante port-forwarding a Internet.
-El puerto del host debe enlazarse a la IP local de la Pi.
+## 1. Topología y conexión al router
 
-La documentación interactiva está en `/docs`. Las estaciones que usan Python,
-C++, Arduino u otro cliente HTTP no necesitan CORS; CORS solo regula solicitudes
-de navegadores.
+Todas las estaciones y E5 deben estar en la misma red local. Para integrarse
+con E5, cada estación envía sus lecturas directamente a la API; los flujos
+propios entre estaciones (por ejemplo, imagen E1→E2) se mantienen aparte. Un
+switch se conecta a un puerto **LAN** del router si faltan puertos. No conectar
+estaciones, la Pi o el switch al puerto **WAN/Internet** del router.
 
-## Ingesta
+| Equipo | Dirección planificada | Estado conocido |
+|---|---|---|
+| Router TP-Link | `192.168.0.1/24` | Configuración registrada |
+| E5, Raspberry Pi | `192.168.0.10` | Reserva DHCP anotada para la MAC cableada de la Pi |
+| E1 | `192.168.0.11` | Planificada; falta registrar su MAC/reserva |
+| E2 | `192.168.0.12` | Planificada; falta registrar su MAC/reserva |
+| E3 | `192.168.0.13` | Planificada; falta registrar su MAC/reserva |
+| E4 | `192.168.0.14` | Planificada; falta registrar su MAC/reserva |
+| E6 | `192.168.0.16` | Planificada; falta registrar su MAC/reserva |
+
+Las direcciones de E1–E4 y E6 son reservas previstas, no confirmación de que
+cada estación ya esté configurada. Asignar/reservar la IP por MAC en el router
+antes de fijarla manualmente en el dispositivo y registrar la configuración
+final. Mientras se termina el cableado, usar Ethernet cuando el equipo tenga
+puerto; el Wi-Fi de 2,4 GHz (`PackIA-Linea`) es para equipos que no soportan
+5 GHz. Un switch no administrable no requiere configuración.
+
+### Pasos de red para cada estación
+
+1. Conectar un cable desde el equipo al puerto **LAN** del router o del switch.
+   Si no tiene puerto Ethernet, conectarlo al Wi-Fi `PackIA-Linea` (2,4 GHz) o
+   `PackIA-Linea-5G` (5 GHz, si el equipo lo soporta). La clave se entrega al
+   equipo en persona; no guardarla en este repositorio.
+2. Dejar el equipo en DHCP y reservar su dirección planificada usando la MAC en
+   el panel del router. Si el router no muestra la MAC, revisar el estado de red
+   del equipo. No asignar una IP manual que pueda estar ocupada.
+3. Desde el equipo de la estación, comprobar conexión con E5 mediante
+   `ping 192.168.0.10`; después consultar
+   `http://192.168.0.10:8000/api/v1/estaciones/estado`. Si falla, revisar que
+   estación y Pi estén conectadas al mismo router/subred.
+
+La demo no necesita Internet. Si se usa el puerto WAN para instalar o actualizar
+la Pi, no configurar *port forwarding* ni publicar el puerto 8000 en Internet.
+E5 no implementa autenticación: permitir acceso solo desde la LAN del proyecto
+y limitarlo con el firewall. CORS no autentica clientes HTTP. No enviar un
+header `X-API-Key`: la API no lo valida.
+
+> **Estado del hardware:** el último registro físico disponible, del 27 de
+> noviembre de 2026, dejó anotada una microSD dañada y la instalación de la Pi
+> pendiente de repetir. Antes de integrar estaciones físicas, confirma que la
+> Pi está operativa y que la URL `http://192.168.0.10:8000/` responde desde la
+> red del router. Que Docker funcione en un computador de desarrollo no prueba
+> que la Pi esté disponible.
+
+## 2. Preparar y comprobar E5
+
+En la Pi, asignar/reservar `192.168.0.10` en el router y comprobarla con
+`hostname -I`. En la carpeta del repositorio:
+
+```bash
+cp .env.example .env
+# Configurar API_BIND_ADDRESS=192.168.0.10 en .env
+docker compose -f docker-compose.yml up -d --build
+docker compose -f docker-compose.yml ps
+```
+
+El servicio `backend` debe quedar `healthy`. Desde la Pi y desde un computador
+conectado al mismo router, comprobar:
+
+```bash
+curl http://192.168.0.10:8000/
+curl http://192.168.0.10:8000/api/v1/estaciones/estado
+```
+
+En Windows PowerShell, usar `curl.exe` para evitar el alias de PowerShell.
+También se puede abrir `http://192.168.0.10:8000/docs` para consultar y probar
+las rutas. Los nombres de configuración exactos del router y la preparación
+completa de Raspberry Pi están en el [plan de conexiones](../plan/plan-conexiones.md).
+
+## 3. Direcciones y rutas de ingesta
+
+La URL base de producción es `http://192.168.0.10:8000`; en desarrollo local,
+`http://localhost:8000`. Las estaciones que hacen solicitudes HTTP directas
+(Python, C++, Arduino u otro cliente) no necesitan CORS; CORS solo regula
+solicitudes iniciadas por navegadores.
+
+## 4. Enviar lecturas v3
 
 Cada estación envía un `POST` a su ruta y reutiliza el mismo `id_fruta` asignado
 por E1:
@@ -106,7 +187,7 @@ El `timestamp` debe ser ISO 8601 con zona horaria. E3 informa `tamano`; E5
 almacena el resultado y **no** vuelve a calcularlo. Los rangos 60/70 mm son la
 propuesta del contrato E5 y requieren confirmación de E3.
 
-### Respuestas y reintentos
+### Respuestas, duplicados y reintentos
 
 - `201 Created`: lectura guardada. El JSON de respuesta incluye `lectura_id` y
   `duplicado: false`.
@@ -115,10 +196,24 @@ propuesta del contrato E5 y requieren confirmación de E3.
 - `422 Unprocessable Entity`: estructura, estación, valor o timestamp inválido.
 - `409 Conflict`: `id_fruta` ya está asociado a otro `id_lote`.
 
-Ante un timeout, reintentar **el mismo JSON sin cambiar el timestamp** para que
-la clave de idempotencia detecte el duplicado. Usar timeout finito y reintentos
-con espera creciente. No enviar imágenes por esta API; E5 recibe únicamente
-metadatos y resultados.
+Respuesta normal de una ingesta v3:
+
+```json
+{
+  "status": "success",
+  "estacion": "E3",
+  "id_lote": "LOTE-2026-11-A",
+  "id_fruta": "M-0001",
+  "lectura_id": 1,
+  "duplicado": false
+}
+```
+
+Ante un timeout, guardar el mensaje pendiente y reintentar **el mismo JSON sin
+cambiar el timestamp** para que la clave de idempotencia detecte el duplicado.
+Usar timeout finito y espera creciente. La cola y los reintentos deben
+implementarse en el emisor de cada estación; E5 no almacena mensajes que nunca
+alcanzaron su API.
 
 Ejemplo mínimo con Python:
 
@@ -138,29 +233,89 @@ respuesta.raise_for_status()
 print(respuesta.status_code, respuesta.json())
 ```
 
-## Consultas para E4 y otras estaciones
+### Carga de la imagen de E1
+
+La imagen es una carga separada del JSON. Primero E1 debe enviar correctamente
+su lectura a `/api/v1/ingest/e1`; después sube el archivo como
+`multipart/form-data` a `/api/v1/ingest/e1/imagen` con `id_lote`, `id_fruta` e
+`imagen`. Debe usar el mismo lote e ID que registró en el paso anterior. Este
+flujo adicional a E5 no reemplaza el mecanismo que E1 use para compartir la
+imagen con E2.
+
+```python
+import requests
+
+base = "http://192.168.0.10:8000"
+with open(r"C:\capturas\M-0001.jpg", "rb") as archivo:
+    respuesta = requests.post(
+        f"{base}/api/v1/ingest/e1/imagen",
+        data={"id_lote": "LOTE-2026-11-A", "id_fruta": "M-0001"},
+        files={"imagen": ("M-0001.jpg", archivo, "image/jpeg")},
+        timeout=15,
+    )
+respuesta.raise_for_status()
+print(respuesta.status_code, respuesta.json())
+```
+
+Se aceptan JPEG, PNG y WebP de hasta 10 MiB. La API conserva las 500 imágenes
+más recientes y responde con metadatos y una URL de descarga. Un reenvío de los
+mismos bytes para la misma mandarina devuelve `duplicado: true`. `404` significa
+que E1 aún no registró esa fruta; `413` que el archivo excede el límite; `415`
+que el tipo o la firma no corresponde a un formato admitido.
+
+### Ejemplo de envío desde PowerShell
+
+Con el repositorio clonado y el computador conectado al router:
+
+```powershell
+curl.exe -i -X POST "http://192.168.0.10:8000/api/v1/ingest/e3" `
+  -H "Content-Type: application/json" `
+  --data-binary "@docs\formato_datos\E3.json"
+```
+
+Cambiar `e3` por la ruta de la estación y usar el JSON correspondiente. Si se
+repite la prueba con el mismo JSON, `duplicado: true` es un resultado esperado.
+
+## 5. Recibir o consultar datos de E5
+
+Las rutas `GET` permiten a E4 u otra estación recuperar lo que E5 ya recibió.
+Por ejemplo, E4 puede consultar la trazabilidad antes de tomar una decisión:
+
+```powershell
+curl.exe "http://192.168.0.10:8000/api/v1/frutas/M-0001"
+curl.exe "http://192.168.0.10:8000/api/v1/estaciones/estado"
+```
 
 | Método y ruta | Respuesta / uso |
 |---|---|
 | `GET /api/v1/lotes` | Lotes y `total_frutas` |
-| `GET /api/v1/lotes/{id_lote}/frutas?limit=20` | Mandarinas recientes; `limit` entre 1 y 100 |
-| `GET /api/v1/frutas/{id_fruta}` | Trazabilidad de E1–E4, salida y alertas |
-| `GET /api/v1/metricas?lote={id_lote}` | Producción del turno/del último periodo, rechazo y categorías |
+| `GET /api/v1/lotes/{id_lote}/frutas?limit=20` | `{id_lote, total_frutas, frutas:[...]}`; `limit` entre 1 y 100 |
+| `GET /api/v1/frutas/{id_fruta}` | Trazabilidad de una fruta: datos E1–E4, estado, fechas y alertas |
+| `GET /api/v1/metricas?lote={id_lote}` | Métricas generales o filtradas por lote |
 | `GET /api/v1/alertas?activas=true` | Objeto `{ "alertas": [...] }`; `false` incluye resueltas |
-| `PATCH /api/v1/alertas/{id}` | Resolver una alerta |
-| `GET /api/v1/estaciones/estado` | Señal de estaciones y estado de E6 |
+| `PATCH /api/v1/alertas/{id_alerta}` | Resolver una alerta |
+| `GET /api/v1/estaciones/estado` | `{id_lote, ahora, estaciones:[...]}` con señal de cada estación y estado de E6 |
+| `GET /api/v1/imagenes-e1?limit=50` | Metadatos de imágenes disponibles y sus URLs; `limit` entre 1 y 500 |
+| `GET /api/v1/imagenes-e1/{id_imagen}` | Bytes de la imagen E1 |
+| `GET /api/v1/sistema/comunicaciones` | Últimos cinco POST recibidos por E5, para diagnóstico local |
 | `GET /api/v1/sistema` | CPU, RAM, temperatura y uso de almacenamiento |
 | `GET /api/v1/predicciones` | Métricas de evaluación y pronóstico entrenado; `503` si aún no hay modelo |
 
-Las rutas de grupos (`/lotes/{id}/grupos`, `/grupos/{id}`) fueron reemplazadas
-por rutas de mandarinas. Una lectura E4 cierra la mandarina; si llegan mensajes
-fuera de orden, se consolidan por `id_fruta`.
+Las consultas pueden devolver `404` si el lote, la mandarina o la imagen no
+existen. La respuesta de trazabilidad puede contener `null` en estaciones que
+aún no han enviado su lectura.
 
-## Cambios que requieren las estaciones actuales
+Las rutas antiguas de grupos (`/lotes/{id}/grupos`, `/grupos/{id}`) fueron
+reemplazadas por rutas de mandarinas. Una lectura E4 cierra la mandarina; si
+llegan mensajes fuera de orden, se consolidan por `id_fruta`.
 
-La revisión de los repositorios encontró protocolos de comunicación internos
-que todavía no son el contrato v3 de E5. Esta guía describe qué debe adaptarse;
-no cambia el código de los otros repositorios.
+## 6. Adaptaciones de las estaciones actuales
+
+La revisión de los repositorios del 26 de noviembre de 2026 encontró protocolos
+internos distintos del contrato v3 de E5. La tabla resume el trabajo de
+adaptación observado en esa fecha; confirmar el estado con cada equipo antes de
+dar por lista una integración. Esta guía no cambia el código de los otros
+repositorios.
 
 | Repo | Estado observado | Ajuste antes de la integración con E5 |
 |---|---|---|
@@ -175,12 +330,18 @@ mientras el contrato E5 propone 60/70 mm; además, E2 usa nombres de clases
 distintos de las categorías v3. E5 no debe transformar silenciosamente estos
 valores: cada equipo confirma el mapeo y luego actualiza su emisor.
 
-## Red, disponibilidad y datos
+## 7. Seguridad, diagnóstico y operación
 
 - E5 debe escuchar en la interfaz LAN `192.168.0.10`, puerto `8000`; las demás
   estaciones deben estar en la misma red.
 - No reenviar el puerto desde el router hacia Internet. La API aún no incorpora
-  autenticación; CORS no es autenticación ni control para clientes HTTP.
+  autenticación; CORS no es autenticación ni control para clientes HTTP. No
+  incluir información sensible en los mensajes y limitar el acceso al router
+  de la línea.
+- `GET /api/v1/sistema/comunicaciones` permite revisar los cinco últimos POST de
+  ingesta. Es un historial en memoria, incluye el payload JSON de hasta 64 KiB
+  y se borra al reiniciar la API. No registra headers ni bytes de imágenes.
+  Como la ruta no tiene autenticación, usarla solo dentro de la LAN.
 - SQLite usa WAL y conserva lecturas crudas. No hay purga automática: programar
   respaldos verificados fuera de la tarjeta/SSD y comprobar el uso del disco en
   `GET /api/v1/sistema`. El endpoint activa `almacenamiento_alerta` desde 80 %.

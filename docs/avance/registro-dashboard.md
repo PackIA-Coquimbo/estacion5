@@ -1,19 +1,26 @@
 # Registro de avance — Dashboard (Rol C)
 
-**Responsable:** Christian · **Área:** `frontend/` · **Rama actual:** `feat/c-dashboard-prototipo2` (antes `feat/c-prototipo-v2-contratos`)
-**Última actualización:** 2026-11-25
+**Responsable:** Christian · **Área:** `frontend/` · **Rama de origen:** `feat/c-dashboard-prototipo2` (antes `feat/c-prototipo-v2-contratos`)
+**Última actualización:** 2026-12-02
 
 > **Para qué sirve este documento:** dejar por escrito qué se hizo en el dashboard, por qué, para qué sirve y qué falta, de modo que Gabriel (backend) y Maicol (integración) puedan entender el estado sin preguntar, y que cualquiera retome el trabajo con contexto. Se actualiza agregando entradas nuevas al final de la sección 4.
 
 > **Actualización (26 de noviembre de 2026):** la API de la rama `feat/e5-api-v3-integracion` entrega las rutas y formas de respuesta v3 esperadas por `frontend/api.js`. El dashboard principal todavía usa la simulación local: conectar `app.js` a `E5Api` sigue siendo una tarea separada. Los apartados históricos que hablan de grupos y contratos v2 no describen el contrato vigente.
+
+> **Estado actualizado (2 de diciembre de 2026):** se añadieron vistas de
+> Imágenes E1 y Comunicaciones HTTP que consultan la API real. La operación
+> animada y sus métricas principales aún usan la simulación local; no asumir que
+> la galería tiene imágenes hasta que E1 suba archivos. Las secciones 4–8
+> registran decisiones y tareas de fechas anteriores; para integrar estaciones
+> físicas, seguir la [guía operativa v3](../integracion/guia-api-e5.md).
 
 ---
 
 ## 1. Resumen en 30 segundos
 
 - El dashboard es la pantalla de supervisión de la **Estación 5**, que se mostrará en un **monitor conectado a una Raspberry Pi 5**.
-- Hoy funciona **solo con datos simulados** dentro del navegador. Todavía no está conectado a la API.
-- Esta etapa dejó listo: una versión **simplificada** del dashboard para comparar con la anterior, el **nombre de campo `tamano`** alineado al contrato v2, la **capa de datos (`api.js`)** con ejemplos de lo que el dashboard espera recibir del backend, y **copias de ambos diseños que se adaptan a un monitor vertical** (`frontend/vertical/`).
+- La línea animada y sus métricas usan datos simulados. Las vistas de **Imágenes E1** y **Comunicaciones HTTP** consultan la API real.
+- El dashboard oficial está en `frontend/index.html`, con cinta animada y diseño adaptable a monitor vertical u horizontal. Los prototipos y copias temporales se retiraron; `api.js` centraliza las llamadas reales usadas por las vistas de imágenes y comunicaciones.
 - **Diseño elegido: `prototipo2`** (con la cinta animada). Desde el 18 de noviembre es `frontend/index.html`, separado en archivos (`app.js`, `sim.js`, `fonts/`) y optimizado para la Raspberry Pi (sección 4.5).
 - Lo que sigue depende de otras personas: Gabriel debe construir los endpoints para conectar la pantalla a datos reales.
 
@@ -24,8 +31,8 @@ Estas decisiones están confirmadas y el dashboard se construye sobre ellas. El 
 | Tema | Decisión |
 |---|---|
 | Transporte | Cinta transportadora (no carrito). E6 informa `estado_cinta`. |
-| Unidad de seguimiento | Grupo de frutas (`id_grupo`), con datos por fruta (`id_fruta`). |
-| Estación 3 | Informa `diametro_mm` y `tamano` (`pequeno`, `mediano` o `grande`) por fruta. Ejemplo: 40 mm, mediano. |
+| Unidad de seguimiento | Una mandarina (`id_fruta`) por mensaje, dentro de un lote; no existe `id_grupo`. |
+| Estación 3 | Informa `diametro_mm` y `tamano` (`pequeno`, `mediano` o `grande`) por mandarina. Ejemplo del contrato: 64 mm, mediano. |
 | Equipo | Raspberry Pi 5 con monitor (modo kiosko) y base de datos SQLite. |
 | Contratos | Los JSON de `docs/formato_datos/` son la fuente de verdad. |
 
@@ -210,6 +217,11 @@ El HTML bajó de 31 KB a 23 KB. Para comprobar que la limpieza del CSS no cambi�
 
 ## 6. Qué necesita cada persona
 
+> **Lista histórica:** los puntos siguientes se escribieron antes de completar
+> la API v3. No usar la solicitud de “construir endpoints” ni los pasos v2 como
+> tareas activas. La conexión física actual y las adaptaciones por estación se
+> describen en la [guía de integración](../integracion/guia-api-e5.md).
+
 | Persona | Qué se necesita | Referencia |
 |---|---|---|
 | **Gabriel** | Revisar la forma de las respuestas (`frontend/api.js`, comentario del encabezado, y `frontend/mock/`) y construir los endpoints con esa forma. Confirmar un punto: en `estaciones.json`, la entrada de E6 incluye `estado_cinta` y `falla_mecanica_detectada`. | `docs/plan/rol-a-backend.md`, días 3 y 4 |
@@ -248,3 +260,19 @@ Según `docs/plan/rol-c-dashboard.md`:
 | `34e0c09` | agrega registro de avance del dashboard |
 | `726ab14` | agrega versiones de prototipo 2 y 3 adaptables a monitor vertical |
 | `8ff6908` | actualiza registro de avance con las versiones para monitor vertical |
+
+### 9.1 Vistas de navegación y lectura detallada (2 de diciembre de 2026)
+
+- Se reorganizó `frontend/index.html` en vistas navegables por hash: resumen ejecutivo, línea y estaciones, producción, calidad, trazabilidad, alertas y sistema/simulación.
+- Se agregó menú lateral plegable en escritorio y navegación adaptable en pantallas pequeñas. Los enlaces actualizan la vista y permiten volver con el historial del navegador.
+- En trazabilidad, seleccionar el ID abre el detalle de la mandarina con calidad, defectos, diámetro, categoría y alertas. El listado permite recorrer hasta 100 registros recientes.
+- El centro de alertas permite filtrar por estación y prioridad. El resumen mantiene ritmo, rechazo y estado operativo visibles por separado.
+- Los datos continúan siendo producidos por el simulador local; estas vistas no implican que el dashboard ya consuma el historial real de la API.
+
+### 9.2 Galería E1 e historial de comunicaciones HTTP
+
+- Se agregaron las vistas **Imágenes E1** y **Comunicaciones HTTP** al menú del dashboard.
+- La galería consulta los archivos reales almacenados por la API; indica claramente cuando no hay imágenes o no es posible conectarse. Actualiza la lista cada 15 segundos mientras está abierta.
+- La vista de comunicaciones muestra los cinco últimos `POST` de ingesta, su estación, ruta, resultado, duración y payload JSON plegable. El payload solo se conserva en memoria y se omite si supera 64 KiB.
+- La recepción de imágenes se documenta como una solicitud multipart separada después de registrar la mandarina E1. La API acepta JPEG, PNG y WebP de hasta 10 MiB y conserva las 500 más recientes.
+- Antes de integrar estaciones físicas, E1 debe implementar la carga multipart y la API debe quedar restringida a la red local; la galería queda vacía hasta recibir archivos reales.

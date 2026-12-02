@@ -5,6 +5,11 @@
 
 > Registro de lo que se hizo en cada fase del plan de conexiones, lo que salió distinto a lo planeado y lo que falta. **Sin contraseñas.** Las claves se guardan en el grupo del equipo.
 
+> Para repetir el montaje o integrar estaciones, sigue la
+> [guía operativa v3](../integracion/guia-api-e5.md). Este documento es el
+> registro de la última sesión física anotada (27/11/2026), no una comprobación
+> en vivo del estado actual de la Raspberry Pi.
+
 ---
 
 ## 1. Resumen

@@ -6,7 +6,12 @@ Estos JSON son la **única fuente de verdad** de lo que cada estación envía a 
 
 > **Cambio v2 → v3 (25 de noviembre de 2026):** se elimina el grupo de frutas. Ya no existen `id_grupo` ni la lista `frutas[]`; cada mensaje trae un solo `id_fruta`. E1 deja de enviar `frutas_detectadas` y E6 informa `id_fruta_en_cinta`.
 >
-> **Estado (26 de noviembre de 2026):** la rama `feat/e5-api-v3-integracion` actualiza schemas, persistencia, endpoints y simulador a v3. Los equipos de E1–E6 aún deben adaptar sus emisores/consumidores; consulta [`docs/integracion/guia-api-e5.md`](../integracion/guia-api-e5.md). Los cortes 60/70 mm siguen pendientes de confirmación de E3.
+> **Estado (2 de diciembre de 2026):** la API y el simulador de E5 usan v3. La integración física con E1–E6 todavía requiere validación; consulta la [guía operativa](../integracion/guia-api-e5.md). Los cortes 60/70 mm siguen pendientes de confirmación de E3.
+
+Para conectar el router, preparar E5 y comunicar cada estación por HTTP, sigue
+la [guía operativa de integración](../integracion/guia-api-e5.md). Los pasos
+específicos del TP-Link Archer y el despliegue de la Raspberry Pi están en el
+[plan de conexiones](../plan/plan-conexiones.md).
 
 ## Endpoints
 
@@ -19,6 +24,35 @@ Estos JSON son la **única fuente de verdad** de lo que cada estación envía a 
 | E6 — Estado de la cinta | `POST /api/v1/ingest/e6` | [E6.json](E6.json) |
 
 Respuesta esperada: **201** si el mensaje es válido y **422** si falta un campo, un valor está fuera de rango o `estacion` no coincide con la ruta.
+
+La carga de imagen de E1 es una solicitud multipart aparte y no cambia el
+contrato JSON de E1; su orden, límites y endpoint están descritos más abajo.
+
+### Imagen capturada por E1
+
+La imagen no forma parte del JSON de ingesta. E1 debe enviar primero el mensaje
+JSON a `POST /api/v1/ingest/e1` y, si fue aceptado, subir el archivo a
+`POST /api/v1/ingest/e1/imagen` como `multipart/form-data` con los campos
+`id_lote`, `id_fruta` e `imagen`. El lote y la fruta deben coincidir con una
+mandarina ya registrada por E1.
+
+Se aceptan JPEG, PNG y WebP, hasta 10 MiB por archivo. El servidor comprueba el
+tipo declarado y la firma del contenido; conserva como máximo las 500 imágenes
+más recientes y elimina los archivos asociados a las más antiguas. La carga es
+idempotente para una misma imagen y mandarina. E1 puede consultar las imágenes
+en `GET /api/v1/imagenes-e1` y obtener cada archivo usando la URL de la
+respuesta.
+
+### Registro de comunicaciones
+
+`GET /api/v1/sistema/comunicaciones` entrega los cinco últimos `POST` de ingesta
+recibidos por E5, incluidos errores de validación. Cada evento registra fecha,
+estación, método, ruta, código HTTP, duración, tipo y tamaño del contenido. Para
+JSON también muestra el payload si no supera 64 KiB; cargas mayores se marcan
+como truncadas y los bytes de imagen nunca se guardan en el log. El historial
+vive en memoria y se reinicia junto con la API. No registra headers,
+credenciales ni cookies. La API no tiene autenticación: mantenerla restringida
+a la red local y configurar el firewall; no exponer estos endpoints a Internet.
 
 ## Campos comunes
 

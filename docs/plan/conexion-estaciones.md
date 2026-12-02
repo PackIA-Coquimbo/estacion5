@@ -1,46 +1,47 @@
-# Conexión entre estaciones y E5
+# Conexión de las estaciones con E5
 
-**Estado:** propuesta, pendiente de aprobación del equipo · **Propuesta de:** Christian (Rol C)
-**Responsable de confirmarla con las otras estaciones:** Maicol (Rol B)
+Este archivo resume la topología de la línea. La guía operativa vigente —red,
+router, contrato v3, envío y consulta de datos— está en
+[`docs/integracion/guia-api-e5.md`](../integracion/guia-api-e5.md). Los pasos
+detallados para configurar el TP-Link y desplegar E5 están en
+[`plan-conexiones.md`](plan-conexiones.md).
 
-> Las estaciones **no se conectan entre sí**. Todas envían sus datos a E5, que corre en la Raspberry Pi 5. El dashboard también lee de esa misma API.
+## Arquitectura
 
-**Maqueta interactiva:** abre [`conexion-estaciones.html`](conexion-estaciones.html) en el navegador para ver cómo quedarían las estaciones, la tubería PVC por detrás y los mensajes llegando a E5.
+- E1, E2, E3, E4, E6 y E5 se conectan a la misma LAN del proyecto.
+- Para integrarse con E5, cada estación envía sus lecturas directamente a la
+  API en la Raspberry Pi. Los flujos propios entre estaciones (por ejemplo,
+  imagen E1→E2) se mantienen aparte.
+- La red usa el router `192.168.0.1`; la IP prevista para E5 es
+  `192.168.0.10`, puerto `8000`.
+- Se prefiere Ethernet. Un equipo sin puerto Ethernet puede usar el Wi-Fi de
+  2,4 GHz `PackIA-Linea`; un switch se conecta a un puerto LAN del router.
+- El puerto WAN/Internet no se usa para conectar estaciones. La demo funciona
+  sin Internet y no debe configurarse reenvío del puerto 8000 hacia Internet.
 
-## 1. Cómo se comunican (ya definido en el plan)
+## Comunicación
 
-- Protocolo: **HTTP**, con un `POST` de JSON a la API de E5 (FastAPI).
-- Rutas: `/api/v1/ingest/e1`, `/e2`, `/e3`, `/e4` y `/e6`.
-- Un mensaje **por grupo y por estación**, con la lista de frutas adentro (contratos v2 en `docs/formato_datos/`).
-- E5 valida con Pydantic. Si el mensaje es inválido responde error 422 y no lo guarda.
+E1–E4 envían un JSON por mandarina a
+`POST /api/v1/ingest/e1`, `/e2`, `/e3` o `/e4`. E1 asigna `id_fruta`; las
+demás estaciones reutilizan ese identificador y el `id_lote`. E6 envía el
+estado de la cinta a `POST /api/v1/ingest/e6`, al cambiar y como *heartbeat*
+cada 10 segundos.
 
-## 2. Red física (propuesta)
+El contrato activo es v3: un `id_fruta` por lectura, sin `id_grupo` ni
+`frutas[]`. Los campos obligatorios y ejemplos están en los archivos JSON de
+[`docs/formato_datos/`](../formato_datos/README.md). Para recuperar la
+trazabilidad E4 u otra estación puede consultar
+`GET /api/v1/frutas/{id_fruta}`.
 
-**Cable Ethernet a un router o switch propio del proyecto, y Wi-Fi solo como respaldo.**
+La API no tiene autenticación. Debe quedar accesible solo desde la LAN del
+proyecto y protegida por el firewall. No enviar `X-API-Key`: la API no lo
+valida. La imagen de E1 se sube aparte, después de registrar la mandarina; el
+procedimiento está en la guía de integración.
 
-| Decisión | Propuesta |
-|---|---|
-| Medio | Ethernet para todo equipo que tenga puerto. Wi-Fi solo para equipos que no puedan (por ejemplo un ESP32). |
-| Red | Router o switch propio del proyecto, sin internet, solo para la línea. No usar la red del colegio. |
-| IP de la Pi | Fija (reservada en el router): `192.168.0.10` (ver `plan-conexiones.md`, sección 2). |
-| Dirección que usa cada estación | `http://192.168.0.10:8000/api/v1/ingest/eX` |
-| Dashboard | Corre en la misma Pi: `http://localhost:8000/`. |
+**Maqueta de la topología:** [conexion-estaciones.html](conexion-estaciones.html).
 
-**Por qué cable:** una caída de Wi-Fi haría que E5 marque "sin señal" en una estación que sí funciona, y en una demo eso se nota. Los mensajes son pequeños, así que la velocidad no es el problema; lo importante es que no se corten. La Pi 5 trae puerto Ethernet y un switch de 5 puertos es barato.
-
-## 3. Robustez (propuesta)
-
-- **Reintentos:** si E5 no responde, la estación guarda el mensaje y reintenta (por ejemplo cada 2 s, hasta 5 veces). No debe perder datos ni bloquear su proceso.
-- **Autenticación simple:** un header `X-API-Key` con una clave compartida del equipo, para que un equipo cualquiera de la red no pueda enviar datos. Es opcional en la primera demo.
-- **Señal de vida:** `GET /api/v1/estaciones/estado` marca una estación como "sin señal" si no llega un mensaje en un tiempo definido.
-
-## 4. Pendientes y quién los resuelve
-
-| Pendiente | Responsable |
-|---|---|
-| Qué equipo usa cada estación (PC, Pi, ESP32) y si tiene puerto de cable | Maicol |
-| Si se puede instalar un router o switch propio en el lugar de la demo | Todo el equipo |
-| Reservar la IP fija de la Pi en el router | Quien configure la red |
-| Tiempo máximo sin mensajes para marcar "sin señal" | Gabriel y Maicol |
-| Si la clave `X-API-Key` entra en la primera demo | Todo el equipo |
-| Corregir el README: E6 aparece como "estado del carrito" y debe decir cinta transportadora (`estado_cinta`) | Quien edite el README |
+> **Estado físico registrado:** el registro del 27 de noviembre de 2026 indica
+> que la microSD de la Pi falló y que su instalación debía repetirse con una
+> tarjeta nueva. Verifica la disponibilidad de `192.168.0.10` antes de conectar
+> las estaciones; el historial está en
+> [`docs/avance/registro-conexiones.md`](../avance/registro-conexiones.md).

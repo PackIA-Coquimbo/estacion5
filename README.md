@@ -14,8 +14,11 @@ sin `id_grupo` ni arreglos `frutas[]`. Los contratos JSON de
   idempotentes.
 - Consultas de lotes, mandarinas, métricas, alertas, cinta y estado de las
   estaciones.
-- Guía de envío, consulta y diferencias pendientes en las otras estaciones:
+- Guía de conexión física, contrato v3, envío, reintentos y consultas desde las
+  estaciones:
   [`docs/integracion/guia-api-e5.md`](docs/integracion/guia-api-e5.md).
+- Pasos detallados de configuración del router y la Raspberry Pi:
+  [`docs/plan/plan-conexiones.md`](docs/plan/plan-conexiones.md).
 - Pronóstico de frutas/hora y porcentaje de rechazo preparado con evaluación
   temporal. **No se ha entrenado un modelo de producción**: el repositorio no
   tiene historial real de E5. El entrenamiento fallará explícitamente hasta
@@ -41,6 +44,9 @@ indica los cambios necesarios; no se modificaron esos repositorios en esta rama.
 | PATCH | `/api/v1/alertas/{id_alerta}` | Resolver una alerta |
 | GET | `/api/v1/estaciones/estado` | Señal de estaciones y estado de E6 |
 | GET | `/api/v1/sistema` | CPU, RAM, temperatura y espacio del disco |
+| POST | `/api/v1/ingest/e1/imagen` | Cargar una imagen E1 por multipart después de la lectura JSON |
+| GET | `/api/v1/imagenes-e1` y `/api/v1/imagenes-e1/{id_imagen}` | Listar y descargar imágenes E1 |
+| GET | `/api/v1/sistema/comunicaciones` | Últimos cinco POST de ingesta; historial en memoria |
 | GET | `/api/v1/predicciones` | Evaluación y pronóstico entrenado; `503` si no existe modelo |
 
 Una ingesta válida responde `201` e incluye `lectura_id` y `duplicado`. Si se

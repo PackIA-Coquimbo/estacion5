@@ -4,6 +4,16 @@
 
 > Lista de lo que queda por hacer, por rol, con la evidencia de cada punto. Al resolver uno, márcalo `[x]` y anota el PR. Los planes completos están en `docs/plan/`.
 
+> **Aviso de vigencia (2 de diciembre de 2026):** este archivo conserva una
+> fotografía antigua del trabajo y varias tareas v2 que ya no representan el
+> estado actual del código. No usar sus checkboxes de backend v2 como lista
+> activa. El contrato vigente es v3 en
+> [`../formato_datos/README.md`](../formato_datos/README.md); la guía actual de
+> conexión y API está en
+> [`../integracion/guia-api-e5.md`](../integracion/guia-api-e5.md). El estado
+> físico más reciente de la Pi se registra en
+> [`registro-conexiones.md`](registro-conexiones.md).
+
 ## Actualización — 26 de noviembre de 2026
 
 La rama `feat/e5-api-v3-integracion` migra schemas, modelos SQLite, rutas,
