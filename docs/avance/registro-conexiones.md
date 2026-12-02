@@ -1,7 +1,7 @@
 # Registro de avance — Conexiones de la línea
 
-**Jornadas:** 18, 25 y 27 de noviembre de 2026, en la universidad · **Plan que se sigue:** [`docs/plan/plan-conexiones.md`](../plan/plan-conexiones.md)
-**Última actualización:** 2026-11-27, cierre de la tercera jornada (hora de Chile)
+**Jornadas:** 18, 25 y 27 de noviembre y 2 de diciembre de 2026, en la universidad · **Plan que se sigue:** [`docs/plan/plan-conexiones.md`](../plan/plan-conexiones.md)
+**Última actualización:** 2026-12-02, cuarta jornada (hora de Chile)
 
 > Registro de lo que se hizo en cada fase del plan de conexiones, lo que salió distinto a lo planeado y lo que falta. **Sin contraseñas.** Las claves se guardan en el grupo del equipo.
 
@@ -15,7 +15,7 @@
 ## 1. Resumen
 
 - ✅ **Fase 1 (router): lista, rehecha el 25 de noviembre.** Se olvidó la clave de administrador y hubo que volver a fábrica y configurarlo de nuevo (sección 3). Quedan por confirmar algunos ajustes (sección 6).
-- ⏳ **Fase 2 (Pi + API): en curso.** El 27 la Pi arrancó desde la microSD, quedó por cable con la IP fija `192.168.0.10` y se entró por SSH (pasos 2.1 a 2.5 listos). Pero la **microSD resultó dañada**: falló dos veces al escribir (actualización e instalación de Docker) y quedó descartada. **Se retoma otro día con una microSD nueva**, repitiendo desde 2.1; la red y la reserva de la `.10` ya quedan listas.
+- ✅ **Fase 2 (Pi + API): lista el 2 de diciembre.** Con una microSD nueva, la Pi arrancó con la IP fija `192.168.0.10`, se instalaron Docker y la API, y la API responde desde un notebook en `http://192.168.0.10:8000/docs` y vuelve sola después de reiniciar la Pi. (El 27 de noviembre la microSD anterior quedó dañada; ver sección 4.)
 - Fases 3 a 7: pendientes.
 
 ## 2. Jornada 1 (18 de noviembre) — Router
@@ -90,6 +90,21 @@ En esa jornada no se avanzó con la Pi: no había lector de microSD y había un 
 
 **Qué hay que repetir con la tarjeta nueva:** 2.1 grabar con el Imager (Raspberry Pi 5, Raspberry Pi OS 64-bit, `e5-pi`, `packia`, SSH, `America/Santiago`) → 2.2 arrancar (si el primer inicio queda en consola sin red, `sudo reboot`) → comprobar `hostname -I` = `192.168.0.10` → `ssh-keygen -R 192.168.0.10` en el notebook antes de entrar por SSH → 2.6 actualización y Docker → 2.7 `.env` y API → 2.8 y 2.9 pruebas. Después de la actualización, revisar `dmesg | grep -iE "i/o error|ext4-fs error"`.
 
+### Jornada 4 (2 de diciembre) — Pi con la API
+
+| Paso | Resultado |
+|---|---|
+| 2.1 Grabar la microSD nueva | ✅ Con el Imager, mismos ajustes (`e5-pi`, `packia`, SSH, `America/Santiago`). Windows no ofrecía "Expulsar" en la ranura SD interna; se sacó después de "Write Successful". |
+| 2.2 Arranque | ✅ La tarjeta se puso con la Pi desenchufada. Arrancó al escritorio. `hostname -I` no mostró la `.10` en el primer intento; tras reiniciar, ✅ `192.168.0.10`. La reserva del 27 siguió funcionando sin tocar el router. |
+| 2.6 Actualización | ✅ `sudo apt update && sudo apt full-upgrade -y` terminó rápido (la imagen era reciente) y sin errores de disco. |
+| 2.6 Docker, primer intento | ❌ `Could not get lock … held by process … (packagekitd)` y `The package cache file is corrupted`: el actualizador automático del escritorio estaba usando apt al mismo tiempo. Se resolvió con `sudo systemctl stop packagekit` y `sudo apt-get update`. |
+| 2.6 Docker, segundo intento | ❌ `curl: (6) Could not resolve host: download.docker.com`: corte momentáneo de la red de la U. `ping` a `8.8.8.8`, `google.com` y `download.docker.com` respondían, pero con **2000–4000 ms** (red de la U muy lenta). |
+| 2.6 Docker | ✅ Instalado al reintentar (`curl -fsSL https://get.docker.com \| sh`, `usermod -aG docker`, reinicio). |
+| 2.7 API | ✅ Repo clonado en `~/estacion5-backend`, `.env` con `API_BIND_ADDRESS=192.168.0.10` (`API_PORT=8000` sin cambios), `docker compose -f docker-compose.yml up -d --build`. El contenedor quedó **healthy**. |
+| 2.8 Prueba desde un notebook | ✅ `http://192.168.0.10:8000/docs` abre desde un notebook en la red de la línea. El navegador mostró primero `ERR_SSL_PROTOCOL_ERROR` porque intentó `https://`; hay que escribir `http://` explícitamente (la API no usa HTTPS). |
+| 2.9 Prueba de reinicio | ✅ Después de `sudo reboot`, `/docs` volvió a abrir sola, sin levantar nada a mano. |
+| Actualización de la API | Ese mismo día entró a `main` el PR #25 (galería de imágenes de E1 y logs HTTP, con una dependencia nueva). En la Pi: `git pull` y `docker compose -f docker-compose.yml up -d --build`. ✅ Aplicado en la Pi el mismo día (confirmado por Christian; no se registró la salida de `docker compose ps`). |
+
 ## 5. Material
 
 | Material | Estado |
@@ -99,12 +114,12 @@ En esa jornada no se avanzó con la Pi: no había lector de microSD y había un 
 | Teclado USB | ✅ Disponible |
 | Switch de 8 puertos | ⏳ Por conseguir |
 
-## 6. Pendientes para la próxima jornada
+## 6. Pendientes
 
 | Pendiente | Prioridad |
 |---|---|
-| **Conseguir una microSD nueva** de marca (SanDisk, Samsung o Kingston; 32 GB o más; A1/A2, U3). La anterior quedó dañada. | Alta |
-| Repetir la Fase 2 con la tarjeta nueva: 2.1, 2.2, 2.6 (actualización y Docker), 2.7 (`.env` con `API_BIND_ADDRESS=192.168.0.10` y API), pruebas 2.8 y 2.9. | Alta |
+| **Fase 3:** prueba de red con el simulador desde los notebooks (`--frutas 50` por Wi-Fi 5 GHz, 2,4 GHz y cable) y anotar resultados. | Alta |
+| Probar un mensaje real: `POST /api/v1/ingest/e6` con `docs/formato_datos/E6.json` desde un notebook (debe responder `201`). | Alta |
 | Más adelante: evaluar un **SSD por USB** para la Pi (más durable para Docker y la base de datos) y tener una segunda tarjeta o pendrive grabado como respaldo. | Media |
 | Confirmar que la **clave de administrador nueva** está en el grupo del equipo. | Alta |
 | Revisar en el router: reinicio programado desactivado y Hide SSID desactivado. | Media |
@@ -124,7 +139,8 @@ En esa jornada no se avanzó con la Pi: no había lector de microSD y había un 
 | Respaldo del router (fecha) | 2026-11-27, fuera del repo (el del 2026-11-18 quedó obsoleto) |
 | Versión del firmware del router | Sin anotar |
 | Equipo | Raspberry Pi 5 de **4 GB** de RAM (bootloader 2025-05-08), fuente oficial USB-PD de 5 A |
-| Sistema de la Pi | Pendiente: la microSD de 32 GB usada el 25 y el 27 quedó **dañada** (errores de E/S); se reemplaza por una nueva |
+| Sistema de la Pi | Raspberry Pi OS (64-bit) en una microSD nueva, grabado el 2026-12-02 (la anterior quedó dañada el 27/11) |
+| API en la Pi | `~/estacion5-backend`, Docker Compose con `.env` (`API_BIND_ADDRESS=192.168.0.10`, `API_PORT=8000`); responde en `http://192.168.0.10:8000` |
 | Hostname de la Pi | `e5-pi` |
 | Usuario de la Pi | `packia` |
 | MAC de la Pi (cable) | `2C:CF:67:24:38:7B` |
