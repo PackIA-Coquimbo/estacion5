@@ -40,8 +40,7 @@ procedimiento está en la guía de integración.
 
 **Maqueta de la topología:** [conexion-estaciones.html](conexion-estaciones.html).
 
-> **Estado físico registrado:** el registro del 27 de noviembre de 2026 indica
-> que la microSD de la Pi falló y que su instalación debía repetirse con una
-> tarjeta nueva. Verifica la disponibilidad de `192.168.0.10` antes de conectar
-> las estaciones; el historial está en
+> **Estado físico registrado:** desde el 2 de diciembre de 2026 la API de E5
+> corre en la Raspberry Pi y responde en `http://192.168.0.10:8000` (Fase 2 del
+> plan de conexiones lista). El historial está en
 > [`docs/avance/registro-conexiones.md`](../avance/registro-conexiones.md).
