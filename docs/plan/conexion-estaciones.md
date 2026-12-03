@@ -18,6 +18,10 @@ detallados para configurar el TP-Link y desplegar E5 están en
   2,4 GHz `PackIA-Linea`; un switch se conecta a un puerto LAN del router.
 - El puerto WAN/Internet no se usa para conectar estaciones. La demo funciona
   sin Internet y no debe configurarse reenvío del puerto 8000 hacia Internet.
+- E4 usa un Arduino sin red: se conecta por USB a un notebook puente que
+  lee el serial y envía a la API por cable (adaptador USB a LAN). Decisión del
+  3 de diciembre de 2026; detalle en
+  [`puente-e4-notebook.md`](../integracion/puente-e4-notebook.md).
 
 ## Comunicación
 

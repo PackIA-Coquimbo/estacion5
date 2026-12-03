@@ -66,7 +66,7 @@ Todas las IP de equipos de la línea se **reservan en el router** (paso 2.5), as
 | E1 | `192.168.0.11` | Por definir | Cable |
 | E2 | `192.168.0.12` | Por definir | Cable |
 | E3 | `192.168.0.13` | Por definir | Cable |
-| E4 | `192.168.0.14` | Por definir | Cable |
+| E4 | `192.168.0.14` | Cable, vía notebook puente con adaptador USB a LAN ([detalle](../integracion/puente-e4-notebook.md)) | Cable |
 | E6 | `192.168.0.16` | Por definir | Cable |
 | Notebooks del equipo | Automática (`.100` en adelante) | Wi-Fi | Wi-Fi |
 
@@ -419,6 +419,7 @@ Completa esta tabla con cada equipo de estación:
 - Los **3 puertos LAN libres** (LAN 2, 3 y 4) van para las estaciones que **tienen puerto de red** y envían más mensajes. La prioridad es **E2 y E3**, que envían datos de cada fruta.
 - Las demás se conectan por Wi-Fi: `PackIA-Linea` (2,4 GHz) si es ESP32 o Arduino con Wi-Fi, y `PackIA-Linea-5G` si es un PC o una Pi.
 - Una estación con **Arduino Uno** no tiene red propia. Necesita un Ethernet Shield o un equipo intermedio por USB (ver `conexion-estaciones.md`).
+- **E4 (decidido el 3 de diciembre):** su Arduino va por USB a un notebook puente, que se conecta al router por cable con un adaptador USB a LAN. La reserva `192.168.0.14` se hace con la MAC del adaptador. Ver [`puente-e4-notebook.md`](../integracion/puente-e4-notebook.md).
 
 ### 4.3 Conectar y reservar la IP de cada estación
 
