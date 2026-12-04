@@ -1,7 +1,7 @@
 # Registro de avance — Conexiones de la línea
 
 **Jornadas:** 18, 25 y 27 de noviembre y 2 de diciembre de 2026, en la universidad · **Plan que se sigue:** [`docs/plan/plan-conexiones.md`](../plan/plan-conexiones.md)
-**Última actualización:** 2026-12-02, cuarta jornada (hora de Chile)
+**Última actualización:** 2026-12-04, preparación de la Fase 4 (hora de Chile)
 
 > Registro de lo que se hizo en cada fase del plan de conexiones, lo que salió distinto a lo planeado y lo que falta. **Sin contraseñas.** Las claves se guardan en el grupo del equipo.
 
@@ -16,7 +16,8 @@
 
 - ✅ **Fase 1 (router): lista, rehecha el 25 de noviembre.** Se olvidó la clave de administrador y hubo que volver a fábrica y configurarlo de nuevo (sección 3). Quedan por confirmar algunos ajustes (sección 6).
 - ✅ **Fase 2 (Pi + API): lista el 2 de diciembre.** Con una microSD nueva, la Pi arrancó con la IP fija `192.168.0.10`, se instalaron Docker y la API, y la API responde desde un notebook en `http://192.168.0.10:8000/docs` y vuelve sola después de reiniciar la Pi. (El 27 de noviembre la microSD anterior quedó dañada; ver sección 4.)
-- Fases 3 a 7: pendientes.
+- ⏳ **Fase 4 (estaciones reales): en preparación.** Lo que hay que averiguar y conseguir está en la sección 8.
+- Fases 3 y 5 a 7: ver el plan.
 
 ## 2. Jornada 1 (18 de noviembre) — Router
 
@@ -112,7 +113,7 @@ En esa jornada no se avanzó con la Pi: no había lector de microSD y había un 
 | Cables de red | 2 en uso: WAN y Pi (LAN 1), ambos funcionando el 27. Falta uno por estación después. |
 | Adaptador SD para la microSD | ✅ Disponible |
 | Teclado USB | ✅ Disponible |
-| Switch de 8 puertos | ⏳ Por conseguir |
+| Switch | ✅ D-Link DES-1005A (5 puertos 10/100, no administrable), llegó el 2026-12-04 |
 
 ## 6. Pendientes
 
@@ -123,6 +124,8 @@ En esa jornada no se avanzó con la Pi: no había lector de microSD y había un 
 | Más adelante: evaluar un **SSD por USB** para la Pi (más durable para Docker y la base de datos) y tener una segunda tarjeta o pendrive grabado como respaldo. | Media |
 | Confirmar que la **clave de administrador nueva** está en el grupo del equipo. | Alta |
 | Revisar en el router: reinicio programado desactivado y Hide SSID desactivado. | Media |
+| **Fase 4:** completar la tabla de la sección 8.1 con cada estación y resolver lo de la sección 8.4. | Alta |
+| ~~Corregir el plan (pasos 4.2, 4.4 y Fase 5) para solo cable~~ | ✅ Actualizado el 2026-12-04 |
 | Anotar la versión del firmware del router. | Baja |
 | Probar un notebook en `PackIA-Linea` (2,4 GHz). | Baja |
 | ~~Corregir `conexion-estaciones.md`: usaba `192.168.10.10`, la red real es `192.168.0.x`~~ | ✅ Corregido |
@@ -145,3 +148,62 @@ En esa jornada no se avanzó con la Pi: no había lector de microSD y había un 
 | Usuario de la Pi | `packia` |
 | MAC de la Pi (cable) | `2C:CF:67:24:38:7B` |
 | IP de la Pi | `192.168.0.10`, reservada en el router |
+
+## 8. Fase 4 — Estaciones reales (en preparación)
+
+Lo que se necesita para hacer la Fase 4 del plan ([sección 6 del plan](../plan/plan-conexiones.md)). Se completa a medida que cada estación responde. **Sin contraseñas.**
+
+> **Decisión (2026-12-04): todas las estaciones se conectan por cable de red (Ethernet, RJ45). No se usa Wi-Fi para las estaciones.** Ese día llegó un switch **D-Link DES-1005A** (5 puertos 10/100, no se configura), así que hay puertos para todas. Esto reemplaza el Wi-Fi provisorio del paso 4.2 del plan.
+
+### 8.1 Datos de cada estación (tabla 4.1 del plan)
+
+| Estación | Equipo que envía los datos | ¿Puerto de red (RJ45)? | Distancia al router (por el recorrido del cable) | Puerto asignado | MAC | IP reservada | `ping` a la Pi | `POST` con `201` |
+|---|---|---|---|---|---|---|---|---|
+| E1 | ⏳ Por preguntar | ⏳ | ⏳ | Switch | — | `192.168.0.11` | ⏳ | ⏳ |
+| E2 | Raspberry Pi | Sí | ⏳ | Router LAN 2 | — | `192.168.0.12` | ⏳ | ⏳ |
+| E3 | ⏳ Por preguntar | ⏳ | ⏳ | Router LAN 3 | — | `192.168.0.13` | ⏳ | ⏳ |
+| E4 | Arduino por USB a un notebook puente ([detalle](../integracion/puente-e4-notebook.md)) | Sí, con adaptador USB a LAN | ⏳ | Switch | MAC del adaptador ⏳ | `192.168.0.14` | ⏳ | ⏳ |
+| E6 | Arduino | No (Arduino UNO sin red) | ⏳ | Switch | ⏳ | `192.168.0.16` | ⏳ | ⏳ |
+
+### 8.2 Preguntas para cada estación
+
+Mensaje para el responsable de cada estación:
+
+> Para conectarlos a E5 por cable de red necesitamos saber:
+> 1. ¿Qué equipo envía los datos (PC, notebook, Raspberry, ESP32 o Arduino, y qué modelo)?
+> 2. ¿Ese equipo tiene puerto de red RJ45?
+> 3. ¿Dónde va a estar en la línea?
+
+Si no lo saben, se revisa el equipo en persona: un PC o una Raspberry Pi casi siempre tienen puerto RJ45; muchos notebooks no y necesitan un adaptador USB a LAN; un ESP32 o un Arduino UNO no tienen puerto RJ45 y necesitan un módulo o shield Ethernet (por ejemplo W5500) o un equipo puente.
+
+La distancia se mide con huincha (o a pasos) desde el router o el switch hasta la estación, **siguiendo el recorrido del cable** por el piso bajo la cinta, no en línea recta. Sirve para saber el largo de cada cable.
+
+### 8.3 Cómo se reparten los puertos
+
+| Equipo | Puertos | Uso |
+|---|---|---|
+| Router TP-Link | LAN 1 | Pi (E5) |
+| | LAN 2 y LAN 3 | E2 y E3, que envían datos de cada fruta |
+| | LAN 4 | Cable al switch |
+| Switch D-Link DES-1005A | 1 puerto | Cable al router |
+| | 3 puertos | E1, E4 (notebook puente) y E6 |
+| | 1 puerto | Libre (repuesto o notebook de pruebas) |
+
+Las reglas de la Fase 5 del plan aplican igual: el cable del router va a un puerto LAN (nunca al WAN), no se conecta un puerto del switch a otro del mismo switch, y la reserva de IP va con la MAC, no con el puerto. El Wi-Fi del router queda solo para los notebooks del equipo.
+
+### 8.4 Lo que falta conseguir o decidir
+
+| Qué | Para qué | Estado |
+|---|---|---|
+| Switch | Puertos para todas las estaciones | ✅ D-Link DES-1005A (llegó el 2026-12-04) |
+| 6 cables de red: E1, E2, E3, E4, E6 y router-switch, más 2 de repuesto | Conexiones de la sección 8.3; el largo sale de las distancias de 8.1 | ❌ Hoy hay 2, ambos en uso (WAN y Pi) |
+| Adaptador USB a LAN para el notebook de E4 | Conexión por cable de E4 | ⏳ Confirmar que está disponible |
+| Cómo se conecta E6 por cable: Ethernet Shield o módulo W5500 para el Arduino, o notebook puente como E4 | E6 no tiene puerto de red | ⏳ Decidir con E6 |
+| Qué equipo usa E1, E2 y E3 y si tiene puerto RJ45 | Completar 8.1 | ⏳ Preguntar (sección 8.2) |
+| Responsable y momento para conectar cada estación | Hacer los pasos 4.3 a 4.5 del plan con cada una | ⏳ Acordar |
+
+### 8.5 Listo cuando (del plan)
+
+- [ ] La tabla 8.1 está completa.
+- [ ] Cada estación está conectada por cable y hace `ping` a la Pi desde su equipo real.
+- [ ] Cada estación envía al menos un mensaje que la API responde con `201`.
