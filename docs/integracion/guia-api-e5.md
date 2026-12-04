@@ -311,24 +311,25 @@ llegan mensajes fuera de orden, se consolidan por `id_fruta`.
 
 ## 6. Adaptaciones de las estaciones actuales
 
-La revisión de los repositorios del 26 de noviembre de 2026 encontró protocolos
-internos distintos del contrato v3 de E5. La tabla resume el trabajo de
-adaptación observado en esa fecha; confirmar el estado con cada equipo antes de
-dar por lista una integración. Esta guía no cambia el código de los otros
-repositorios.
+Revisión de `main` de los repositorios el 4 de diciembre de 2026. Esta tabla
+actualiza la observación antigua del 26 de noviembre; la presencia de un módulo
+no confirma que se ejecute automáticamente ni que se haya probado con la red y
+el equipo físico. La guía no modifica código de las otras estaciones.
 
-| Repo | Estado observado | Ajuste antes de la integración con E5 |
+| Estación | Evidencia actual | Pendiente para integración automática |
 |---|---|---|
-| [estacion1](https://github.com/PackIA-Coquimbo/estacion1) | E1 deja manifiestos por fruta y su emisor entrega imágenes a E2 mediante archivos/memoria compartida. | Además del flujo de imágenes E1→E2, enviar a E5 `id_lote`, `id_fruta`, timestamp con zona y los tres campos de captura de `datos`. |
-| [estacion2](https://github.com/PackIA-Coquimbo/estacion2) | El listener entrega `station_id`, `predicted_class` y `confidence_percent` por memoria compartida. | Mapear la clasificación a `calidad_visual`, confianza de 0 a 1 y defectos; incorporar los identificadores del manifiesto E1 y enviar `POST /api/v1/ingest/e2`. |
-| [estacion3](https://github.com/PackIA-Coquimbo/estacion3) | Envía a `POST /fruta` un payload con `estacion`, `id`, `calibre`, `diametro_mm` y `hora`; `revision` puede llevar diámetro nulo. | Cambiar a la ruta v3 y mapear a `id_fruta`, timestamp ISO con zona y `datos.diametro_mm`/`datos.tamano`. E5 exige diámetro positivo y no acepta `revision` como tamaño; ese caso necesita acuerdo de contrato con E3 antes de poder representarse. |
-| [estacion4](https://github.com/PackIA-Coquimbo/estacion4) | El README consume lotes/grupos y envía una decisión por grupo; el modelo de lotes que ya tiene es propio de E4. | Cambiar las consultas a frutas/trazabilidad v3 y emitir un `POST /api/v1/ingest/e4` por mandarina. No reutilizar su modelo de lote como predictor de E5. |
-| [estacion6](https://github.com/PackIA-Coquimbo/estacion6) | El repositorio contiene un prototipo Arduino; no se encontró un emisor HTTP/contrato de telemetría implementado. | Implementar el JSON E6 y heartbeat de 10 s de `docs/formato_datos/E6.json`. |
+| [estacion1](https://github.com/PackIA-Coquimbo/estacion1) | Mantiene captura, manifiesto y envío de imágenes a E2; no se identificó un cliente HTTP E1→E5 en los archivos revisados. | Añadir envío automático del payload E1 al cerrar cada captura aceptada. La imagen para E5 es opcional y va aparte, después del POST JSON. |
+| [estacion2](https://github.com/PackIA-Coquimbo/estacion2) | Tiene un cliente v3 (`src/e5_client.py`), emisor asíncrono y modo de envío E5 documentado. | Verificar que la ejecución normal active el emisor; usar IDs de E1 y el mapeo de calidad/confianza/defectos que establece el contrato. |
+| [estacion3](https://github.com/PackIA-Coquimbo/estacion3) | Tiene `envio_e5.py` para v3 y consulta de frutas. | Integrar el módulo al ciclo real de medición y asegurar un diámetro positivo y un `tamano` permitido. Cerrar con E3 el mapeo de revisión/calibre y los cortes de tamaño. |
+| [estacion4](https://github.com/PackIA-Coquimbo/estacion4) | Tiene consultas `GET` de frutas en E5 y envío `POST /api/v1/ingest/e4` en `fuentes.py`. | Confirmar que consulta y decisión corran en el flujo automático con una decisión por `id_fruta`; conservar reintentos idempotentes. |
+| [estacion6](https://github.com/PackIA-Coquimbo/estacion6) | El repositorio mantiene un prototipo Arduino; no se identificó un emisor HTTP a E5. | Añadir un cliente de red o puente que envíe estado al cambiar y *heartbeat* cada 10 s según `docs/formato_datos/E6.json`. |
 
-Hay diferencias específicas aún por cerrar: E3 documenta cortes 58,5/65 mm,
-mientras el contrato E5 propone 60/70 mm; además, E2 usa nombres de clases
-distintos de las categorías v3. E5 no debe transformar silenciosamente estos
-valores: cada equipo confirma el mapeo y luego actualiza su emisor.
+Los campos, valores admitidos y payloads son los de los
+[contratos v3](../formato_datos/README.md); el detalle de lo que cada equipo
+debe activar o incorporar está en el
+[traspaso de integración](feat-b-integracion.md). E5 no adapta clases o
+calibres silenciosamente. La validación en código no reemplaza una prueba de
+`201` desde cada equipo físico.
 
 ## 7. Seguridad, diagnóstico y operación
 

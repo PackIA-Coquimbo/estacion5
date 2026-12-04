@@ -14,6 +14,8 @@ sin `id_grupo` ni arreglos `frutas[]`. Los contratos JSON de
   idempotentes.
 - Consultas de lotes, mandarinas, métricas, alertas, cinta y estado de las
   estaciones.
+- El dashboard consulta la API por defecto y actualiza la operación cada 5 s;
+  la simulación local se activa explícitamente con `?sim=1`.
 - Guía de conexión física, contrato v3, envío, reintentos y consultas desde las
   estaciones:
   [`docs/integracion/guia-api-e5.md`](docs/integracion/guia-api-e5.md).

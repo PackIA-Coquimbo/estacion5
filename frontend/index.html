@@ -21,23 +21,23 @@
    Abajo: historial, alertas e indicadores. Al final: estado del equipo y controles de simulación. */
 :root{
   color-scheme:light;
-  --bg:#eaeff2;      /* gris azulado de planta */
+  --bg:#f3f2ed;
   --panel:#ffffff;
-  --panel-2:#f2f5f7;
-  --rule:#d3dce2;
-  --fg:#12202a;
-  --muted:#53666f;
-  --faint:#82939d;
-  --papaya:#e2622a;  /* solo la fruta: ID de la mandarina y su marca en la cinta */
+  --panel-2:#f6f5f1;
+  --rule:#d8d7d0;
+  --fg:#202b2a;
+  --muted:#586764;
+  --faint:#7f8985;
+  --papaya:#b65e3b;
   --papaya-ink:#3a1606;
-  --ok:#1b9460;
-  --warn:#b07400;
-  --bad:#d23634;
-  --off:#b3c0c8;
-  --c-exp:#2f7fd1; --c-nac:#7b58d6; --c-pro:#22998a; --c-rec:var(--bad); --c-rev:var(--warn);
+  --ok:#34765a;
+  --warn:#9b6b22;
+  --bad:#ad4942;
+  --off:#b9c0ba;
+  --c-exp:#477a68; --c-nac:#768c51; --c-pro:#4c8190; --c-rec:var(--bad); --c-rev:var(--warn);
   --font:"Archivo E5","Archivo","Arial Narrow",Arial,sans-serif;
   --narrow:72%;
-  --r:10px;
+  --r:6px;
   /* Mandarina: naranja redonda con hoja */
   --fruit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='13.5' r='9.5' fill='%23f28a1a'/%3E%3Cellipse cx='8.6' cy='10.4' rx='2.6' ry='1.7' fill='%23ffc27a' opacity='.8'/%3E%3Cpath d='M12 4.4c.2-1.3.9-2.3 2-2.8' stroke='%235a7a2a' stroke-width='1.3' stroke-linecap='round' fill='none'/%3E%3Cpath d='M12.6 4.2c1.2-2.4 4-3.2 6.4-2.4-1 2.3-3.6 3.5-6.4 2.4z' fill='%235a9a3a'/%3E%3C/svg%3E");
 }
@@ -54,7 +54,7 @@ button{font:inherit;color:inherit}
 .skip-link{position:absolute;left:1rem;top:-4rem;z-index:1000;background:var(--fg);color:#fff;padding:.6rem 1rem;border-radius:6px}
 .skip-link:focus{top:1rem}
 .app-shell{min-height:100vh;display:grid;grid-template-columns:15rem minmax(0,1fr)}
-.sidebar{position:sticky;top:0;height:100vh;background:#12202a;color:#fff;padding:1rem .75rem;display:flex;flex-direction:column;gap:1.2rem;z-index:10}
+.sidebar{position:sticky;top:0;height:100vh;background:#263331;color:#fff;padding:1rem .75rem;display:flex;flex-direction:column;gap:1.2rem;z-index:10}
 .side-brand{display:flex;align-items:center;gap:.65rem;padding:.3rem .6rem;font-size:1.2rem;font-weight:800}
 .side-brand b{color:#f28a1a}
 .nav-toggle{align-self:flex-end;background:transparent;color:#fff;border:1px solid #53666f;border-radius:7px;min-width:2.5rem;min-height:2.5rem;cursor:pointer}
@@ -62,7 +62,7 @@ button{font:inherit;color:inherit}
 .primary-nav a{display:flex;align-items:center;gap:.75rem;min-height:2.8rem;padding:.55rem .7rem;border-radius:7px;color:#d9e2e8;text-decoration:none;font-weight:600}
 .primary-nav a:hover,.primary-nav a[aria-current=page]{background:#293c48;color:#fff}
 .primary-nav a[aria-current=page]{box-shadow:inset 3px 0 #f28a1a}
-.nav-icon{width:1.5rem;text-align:center;font-size:1.1rem}
+.nav-icon{width:1.5rem;text-align:center;font-family:ui-monospace,Consolas,monospace;font-size:.72rem;color:#c69a72}
 .nav-count{margin-left:auto;min-width:1.4rem;padding:.1rem .35rem;border-radius:99px;background:#a42d2a;color:#fff;text-align:center;font-size:.8rem;font-weight:800}
 .nav-count[hidden]{display:none}
 .main-area{min-width:0}
@@ -92,8 +92,8 @@ button{font:inherit;color:inherit}
 .fruit-facts div{border-top:1px solid var(--rule);padding-top:.4rem}
 .fruit-facts dt{color:var(--muted);font-size:.9rem}
 .fruit-facts dd{margin:0;font-weight:700}
-.line-view .linepanel{min-height:min(62rem,calc(100svh - 12rem))}
-.line-view .lgrid{min-height:38rem}
+.line-view .linepanel{min-height:min(36rem,calc(100svh - 13rem))}
+.line-view .lgrid{min-height:min(36rem,calc(100svh - 13rem))}
 .page-view[data-page=alertas] .alerts{overflow-y:auto;max-height:calc(100svh - 18rem);padding-right:.35rem}
 .production-grid,.quality-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .production-grid .kpi,.quality-grid .kpi{min-height:12rem}
@@ -132,6 +132,17 @@ button{font:inherit;color:inherit}
 .meta{display:flex;flex-direction:column;line-height:1.15}
 .meta small{color:var(--muted);font-size:.9rem}
 .meta strong{font-size:1.45rem;font-weight:700;font-stretch:var(--narrow)}
+.connection-status{display:inline-flex;align-items:center;gap:.45rem;padding:.38rem .65rem;border:1px solid var(--rule);border-radius:999px;background:var(--panel);color:var(--muted);font-size:.85rem;font-weight:700;white-space:nowrap}
+.connection-status::before{content:"";width:.55rem;height:.55rem;border-radius:50%;background:var(--off)}
+.connection-status[data-state=online]::before{background:var(--ok)}
+.connection-status[data-state=offline]::before{background:var(--bad)}
+.connection-status[data-state=loading]::before{background:var(--warn)}
+.live-error{margin:0 0 .75rem;padding:.65rem .8rem;border-left:3px solid var(--warn);background:var(--panel);color:var(--fg);overflow-wrap:anywhere}
+.live-error[data-state=error]{border-left-color:var(--bad)}
+.live-error:empty{display:none}
+.live-mode .sim{display:none}
+.live-mode #seq{color:var(--muted)}
+.live-mode .gnow .fruit{display:none}
 .belt-state{display:flex;align-items:center;gap:.7rem;padding:.55rem 1.1rem .55rem .8rem;border-radius:999px;background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok);font-weight:700;font-size:1.35rem;font-stretch:var(--narrow)}
 .belt-state.stop{background:var(--bad);color:#fff}
 .belt-state i{width:.9rem;height:.9rem;border-radius:50%;background:currentColor}
@@ -236,19 +247,20 @@ button{font:inherit;color:inherit}
 .card[data-s=detenida]{border-style:dashed}
 .card .hd{display:grid;grid-template-columns:auto 1fr;column-gap:.6rem;row-gap:.2rem;align-items:center}
 .card .code{grid-row:1/3;font-size:2.5rem;font-weight:800;font-stretch:62%;line-height:.9}
-.card .name{font-size:1rem;color:var(--muted);line-height:1.15}
-.pill{justify-self:start;font-size:.95rem;font-weight:700;font-stretch:var(--narrow);padding:.1rem .6rem;border-radius:999px;background:var(--panel-2);color:var(--muted);white-space:nowrap}
+.card .name{min-width:0;font-size:1rem;color:var(--muted);line-height:1.15;overflow-wrap:anywhere}
+.pill{max-width:100%;justify-self:start;font-size:.95rem;font-weight:700;font-stretch:var(--narrow);padding:.1rem .6rem;border-radius:999px;background:var(--panel-2);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card[data-s=activo] .pill{background:var(--ok);color:#fff}
 .card[data-s=sinsenal] .pill,.card[data-s=falla] .pill{background:var(--bad);color:#fff}
 .card .bd{flex:1;min-height:0;overflow:hidden}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:.4rem .7rem;font-size:1.3rem;align-content:start}
-.kv span{color:var(--muted)}
-.kv b{font-stretch:var(--narrow);font-weight:700;text-align:right}
+.kv{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:.4rem .45rem;font-size:1.05rem;align-content:start}
+.kv span{min-width:0;color:var(--muted);overflow-wrap:anywhere}
+.kv b{min-width:0;font-stretch:var(--narrow);font-weight:700;text-align:right;overflow-wrap:anywhere}
 .kv b.w{color:var(--warn)} .kv b.x{color:var(--bad)}
 .kv .bar{display:inline-block;width:2.6rem;height:.45rem;border-radius:3px;background:var(--rule);position:relative;overflow:hidden;margin-right:.35rem;vertical-align:middle}
 .kv .bar::after{content:"";position:absolute;inset:0;width:var(--v);background:var(--ok)}
 .kv b.w .bar::after{background:var(--warn)}
-.card .ft{display:flex;align-items:center;gap:.45rem;font-size:.92rem;color:var(--muted);border-top:1px solid var(--rule);padding-top:.45rem;white-space:nowrap;overflow:hidden}
+.card .ft{display:flex;align-items:flex-start;gap:.45rem;font-size:.92rem;line-height:1.2;color:var(--muted);border-top:1px solid var(--rule);padding-top:.45rem;overflow:hidden}
+.card .ft .a{min-width:0;overflow-wrap:anywhere}
 
 /* Cinta (solo bajo E1 a E4) */
 .beltrow{grid-column:1/5;position:relative;height:6rem;overflow:hidden}
@@ -285,7 +297,7 @@ button{font:inherit;color:inherit}
 .panel .tbl-wrap{min-height:0;overflow:hidden}
 
 @media (max-width:1100px){
-  .screen{height:auto}
+  .screen{height:auto  }
   .ops-summary{grid-template-columns:1fr 1fr}
   .linepanel{flex:none}
   .lgrid{height:auto}
@@ -295,6 +307,18 @@ button{font:inherit;color:inherit}
   .more{grid-template-columns:1fr}
   html{font-size:14px}
   .tbl-wrap{overflow-x:auto}
+}
+@media (min-width:1101px) and (max-width:1450px){
+  .line-view .linepanel{min-height:0}
+  .line-view .lgrid{min-width:0;height:auto;min-height:0;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(16rem,auto) auto auto auto}
+  .line-view #c-E1{grid-area:1/1}
+  .line-view #c-E2{grid-area:1/2}
+  .line-view #c-E3{grid-area:1/3}
+  .line-view #c-E4{grid-area:1/4}
+  .line-view .beltrow{grid-area:2/1/3/5}
+  .line-view .gnow{grid-area:3/1/4/5}
+  .line-view #c-E5{grid-area:4/1/5/3}
+  .line-view #c-E6{grid-area:4/3/5/5}
 }
 @media (max-width:560px){
   .ops-summary{grid-template-columns:1fr}
@@ -340,7 +364,7 @@ html.vertical .top{gap:.8rem 1.6rem}
 html.vertical .brand{flex-basis:100%}
 html.vertical .clock{margin-left:auto}
 html.vertical .linepanel{flex:none;overflow:hidden}
-html.vertical .lgrid{min-width:0;height:auto;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:21rem auto auto auto}
+html.vertical .lgrid{min-width:0;height:auto;min-height:0;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:21rem auto auto auto}
 html.vertical .card{min-height:0}
 html.vertical #c-E1{grid-area:1/1}
 html.vertical #c-E2{grid-area:1/2}
@@ -368,15 +392,15 @@ html.vertical .more>.sim{grid-column:1/-1}
     <div class="side-brand"><b>E5</b><span>PackIA · Supervisión</span></div>
     <button class="nav-toggle" id="navToggle" type="button" aria-label="Contraer menú" aria-expanded="true">☰</button>
     <nav class="primary-nav" aria-label="Secciones del sistema">
-      <a href="#resumen" data-view="resumen" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-label">Resumen ejecutivo</span></a>
-      <a href="#linea" data-view="linea"><span class="nav-icon" aria-hidden="true">⇢</span><span class="nav-label">Línea y estaciones</span></a>
-      <a href="#produccion" data-view="produccion"><span class="nav-icon" aria-hidden="true">▥</span><span class="nav-label">Producción</span></a>
-      <a href="#calidad" data-view="calidad"><span class="nav-icon" aria-hidden="true">◉</span><span class="nav-label">Calidad</span></a>
-      <a href="#trazabilidad" data-view="trazabilidad"><span class="nav-icon" aria-hidden="true">☷</span><span class="nav-label">Trazabilidad</span></a>
-      <a href="#imagenes-e1" data-view="imagenes-e1"><span class="nav-icon" aria-hidden="true">▧</span><span class="nav-label">Imágenes E1</span></a>
-      <a href="#comunicaciones" data-view="comunicaciones"><span class="nav-icon" aria-hidden="true">⇄</span><span class="nav-label">Comunicaciones HTTP</span></a>
-      <a href="#alertas" data-view="alertas"><span class="nav-icon" aria-hidden="true">!</span><span class="nav-label">Alertas</span><span class="nav-count" id="alertNavCount" aria-label="0 alertas activas">0</span></a>
-      <a href="#sistema" data-view="sistema"><span class="nav-icon" aria-hidden="true">⚙</span><span class="nav-label">Sistema y simulación</span></a>
+      <a href="#resumen" data-view="resumen" aria-current="page"><span class="nav-icon" aria-hidden="true">01</span><span class="nav-label">Resumen ejecutivo</span></a>
+      <a href="#linea" data-view="linea"><span class="nav-icon" aria-hidden="true">02</span><span class="nav-label">Línea y estaciones</span></a>
+      <a href="#produccion" data-view="produccion"><span class="nav-icon" aria-hidden="true">03</span><span class="nav-label">Producción</span></a>
+      <a href="#calidad" data-view="calidad"><span class="nav-icon" aria-hidden="true">04</span><span class="nav-label">Calidad</span></a>
+      <a href="#trazabilidad" data-view="trazabilidad"><span class="nav-icon" aria-hidden="true">05</span><span class="nav-label">Trazabilidad</span></a>
+      <a href="#imagenes-e1" data-view="imagenes-e1"><span class="nav-icon" aria-hidden="true">06</span><span class="nav-label">Imágenes E1</span></a>
+      <a href="#comunicaciones" data-view="comunicaciones"><span class="nav-icon" aria-hidden="true">07</span><span class="nav-label">Comunicaciones HTTP</span></a>
+      <a href="#alertas" data-view="alertas"><span class="nav-icon" aria-hidden="true">08</span><span class="nav-label">Alertas</span><span class="nav-count" id="alertNavCount" aria-label="0 alertas activas">0</span></a>
+      <a href="#sistema" data-view="sistema"><span class="nav-icon" aria-hidden="true">09</span><span class="nav-label">Sistema y diagnóstico</span></a>
     </nav>
   </aside>
   <div class="main-area">
@@ -384,6 +408,7 @@ html.vertical .more>.sim{grid-column:1/-1}
       <div class="brand"><b>PackIA Coquimbo</b><span>Estación 5, supervisión y trazabilidad</span></div>
       <div class="meta"><small>Lote activo</small><strong id="lote">LOTE-2026-11-A</strong></div>
       <div class="meta"><small>Turno desde</small><strong id="turno">—</strong></div>
+      <div class="connection-status" id="connectionStatus" data-state="loading" role="status" aria-live="polite">Conectando con E5</div>
       <div class="belt-state" id="beltState"><i></i><span>Cinta en marcha</span></div>
       <div class="beacon" id="beacon"><div class="lamp"></div><span>Baliza apagada</span></div>
       <div class="clock" id="clock">--:--:--</div>
@@ -394,6 +419,7 @@ html.vertical .more>.sim{grid-column:1/-1}
     </div>
 
     <main class="main-content" id="main-content">
+      <p class="live-error" id="liveError" role="status" aria-live="polite"></p>
       <section class="page-view" id="view-resumen" data-page="resumen" aria-labelledby="title-resumen">
         <header class="page-heading"><div><h1 id="title-resumen" tabindex="-1">Resumen ejecutivo</h1><p>Estado de operación para el turno actual.</p></div></header>
         <section class="ops-summary" id="contenido-operativo" aria-label="Resumen ejecutivo operativo" role="region" tabindex="-1" aria-live="polite">
@@ -473,7 +499,7 @@ html.vertical .more>.sim{grid-column:1/-1}
       </section>
 
       <section class="page-view" id="view-sistema" data-page="sistema" aria-labelledby="title-sistema" hidden>
-        <header class="page-heading"><div><h1 id="title-sistema" tabindex="-1">Sistema y simulación</h1><p>Salud del equipo, rendimiento de etapas y herramientas de prueba.</p></div></header>
+        <header class="page-heading"><div><h1 id="title-sistema" tabindex="-1">Sistema y diagnóstico</h1><p>Salud del equipo y señales recibidas desde las estaciones.</p></div></header>
         <div class="system-grid">
           <section class="panel" aria-labelledby="h-sys"><header><h2 id="h-sys">Equipo Raspberry Pi 5</h2><small id="uptime"></small></header><div class="health" id="health"></div></section>
           <div class="kpi"><h2>Tiempo por etapa</h2><div class="seq" id="seq"></div><div class="s" id="seqS"></div></div>

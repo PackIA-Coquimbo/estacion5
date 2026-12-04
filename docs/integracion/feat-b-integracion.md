@@ -14,6 +14,67 @@
 
 ---
 
+## Estado operativo y traspaso a las estaciones (4 de diciembre de 2026)
+
+Esta sección reemplaza las tareas v2 de las secciones históricas siguientes.
+El contrato activo es v3: un JSON por mandarina para E1–E4 y un JSON de estado
+para E6. La API de E5 ya recibe esos mensajes y expone consultas; las estaciones
+deben ejecutar sus solicitudes desde sus procesos normales, sin depender de
+envíos manuales desde consola o del dashboard.
+
+### Situación observada en los repositorios
+
+Revisión de la rama `main` de los repositorios de estaciones. La existencia de
+un cliente o script de prueba no confirma que esté activado en el ciclo físico;
+cada equipo debe comprobarlo en su ejecución normal y luego validar una
+respuesta HTTP `201` contra E5.
+
+| Estación | Estado observado | Qué falta para automatizar la integración |
+|---|---|---|
+| [E1](https://github.com/PackIA-Coquimbo/estacion1) | Captura y manifiestos por fruta; el flujo documentado envía las imágenes a E2. No se encontró un emisor HTTP hacia E5 en el código revisado. | Incorporar un cliente de salida a E5 que se dispare al cerrar la captura aceptada. Enviar `id_lote`, `id_fruta`, `estacion: "E1"`, `timestamp` con zona y `datos.validez_imagen`, `datos.estado_captura`, `datos.posicion_correcta`. Mantener el envío de imagen a E2; la carga opcional de imagen a E5 es una solicitud aparte. |
+| [E2](https://github.com/PackIA-Coquimbo/estacion2) | Existe cliente v3, emisor asíncrono y escucha de manifiestos E1 en [src/e5_client.py](https://github.com/PackIA-Coquimbo/estacion2/blob/main/src/e5_client.py). El modo de consola documenta `--send-e5`. | Asegurar que el proceso de producción construya el emisor y lo active automáticamente al finalizar cada clasificación. Tomar los IDs del manifiesto E1; mapear clase/confianza/defectos al contrato E2 y comprobar que el mapeo se mantiene con las clases reales. |
+| [E3](https://github.com/PackIA-Coquimbo/estacion3) | Existe [envio_e5.py](https://github.com/PackIA-Coquimbo/estacion3/blob/main/envio_e5.py) para el contrato v3 y consulta de frutas de E5. | Confirmar que el ciclo de medición real invoque el módulo sin intervención manual, use el `id_fruta` de E1 y envíe diámetro positivo más `tamano` (`pequeno`, `mediano` o `grande`). Validar el mapeo de revisión/calibre y confirmar los cortes de tamaño con el equipo E3. |
+| [E4](https://github.com/PackIA-Coquimbo/estacion4) | [fuentes.py](https://github.com/PackIA-Coquimbo/estacion4/blob/main/fuentes.py) consulta frutas de E5 y envía decisiones por mandarina a `/api/v1/ingest/e4`. | Mantener el ciclo automático de lectura, decisión y envío; recorrer las frutas pendientes por `id_fruta`, no volver a enviar decisiones de grupo y verificar los reintentos ante desconexiones. |
+| [E6](https://github.com/PackIA-Coquimbo/estacion6) | El repositorio contiene el prototipo [estacion6.ino](https://github.com/PackIA-Coquimbo/estacion6/blob/main/codigo/estacion6/estacion6.ino); no se identificó un cliente HTTP que publique a E5. | Incorporar el transporte de red o un equipo puente que publique cambios de estado y *heartbeat* cada 10 s con el contrato E6. Informar `id_fruta_en_cinta` cuando se conozca y publicar fallas aunque no haya fruta identificada. |
+
+### Comportamiento que debe implementar cada emisor
+
+1. **Enviar desde el proceso normal.** E1 publica al cerrar una captura; E2 y
+   E3 al terminar su análisis; E4 al tomar una decisión; E6 al cambiar el estado
+   y cada 10 s como *heartbeat*. Ningún proceso debe necesitar pulsar un botón
+   de “enviar” para operar.
+2. **Reutilizar la identidad de E1.** E1 asigna `id_lote` e `id_fruta`. E2, E3
+   y E4 conservan ambos valores para la misma mandarina. E6 envía el estado de
+   cinta y puede adjuntar `id_fruta_en_cinta`.
+3. **Respetar los contratos de `docs/formato_datos/`.** Enviar timestamp ISO
+   8601 con zona horaria, la estación correspondiente a la ruta y los campos
+   dentro de `datos`. E5 no completa identificadores, no recalcula `tamano` ni
+   transforma silenciosamente clases o calibres.
+4. **Reintentar sin duplicar.** Ante timeout o error transitorio, conservar el
+   JSON y su timestamp y reintentar con espera creciente. La respuesta
+   `201` confirma aceptación; `duplicado: true` confirma un reintento ya
+   guardado. No generar un timestamp nuevo para el mismo evento.
+5. **Tratar errores de contrato.** `422` requiere corregir el payload;
+   `409` indica que el `id_fruta` ya pertenece a otro lote. No repetir estos
+   errores como si fueran desconexiones.
+6. **Consultar solo cuando el proceso lo necesite.** E4 puede recuperar
+   pendientes con `GET /api/v1/lotes/{id_lote}/frutas?limit=100` y consultar
+   detalle con `GET /api/v1/frutas/{id_fruta}`. Esperar/reintentar con pausa si
+   la fruta aún no existe; no hacer *polling* apretado. Los demás módulos no
+   deben consultar datos de E5 si su proceso no los requiere.
+7. **Dejar diagnóstico legible.** Registrar estación, ID de fruta, resultado
+   HTTP y reintentos, sin registrar secretos ni bloquear la captura o el
+   movimiento de la cinta por una caída temporal de E5.
+
+Los ejemplos válidos y la lista completa de rutas están en la
+[guía operativa](guia-api-e5.md) y en los
+[contratos v3](../formato_datos/README.md). La lista de faltantes es un
+traspaso para que cada equipo termine/active su integración; no modifica los
+repositorios de las otras estaciones ni afirma que una prueba física ya haya
+ocurrido.
+
+---
+
 ## 1. ¿Qué problema resuelve?
 
 Antes de esta rama, E5 tenía una API que validaba mensajes con un formato antiguo (v1, **por caja** y con **carrito**). Las decisiones del equipo cambiaron: ahora se sigue un **grupo de frutas** que viaja en una **cinta transportadora**, y E3 informa **diámetro y tamaño** por fruta.

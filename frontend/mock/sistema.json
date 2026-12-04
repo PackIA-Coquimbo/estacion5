@@ -1,0 +1,11 @@
+{
+  "temperatura_c": 51.2,
+  "cpu_porcentaje": 17,
+  "ram_porcentaje": 47.5,
+  "ram_usada_bytes": 2040109465,
+  "ram_total_bytes": 4294967296,
+  "almacenamiento_porcentaje": 14,
+  "almacenamiento_usado_bytes": 4800000000,
+  "almacenamiento_total_bytes": 34359738368,
+  "almacenamiento_alerta": false
+}

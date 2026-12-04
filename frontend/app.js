@@ -4,8 +4,7 @@
  * La cinta lleva una mandarina a la vez (contratos v3): cada tarjeta muestra la lectura de la última
  * mandarina que pasó por esa estación y el historial tiene una fila por mandarina.
  *
- * Por ahora los datos los produce sim.js (cargado antes que este archivo). Cuando el backend tenga los
- * endpoints, los datos llegarán por api.js y sim.js quedará solo como plan B (?sim=1).
+ * La API de E5 es la fuente por defecto. sim.js queda como modo de demostración explícito (?sim=1).
  */
 (()=>{
 "use strict";
@@ -21,15 +20,19 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const dec=(v,n=1)=>v.toFixed(n).replace(".",",");
 const hhmmss=d=>new Date(d).toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
 const hhmm=d=>new Date(d).toLocaleTimeString("es-CL",{hour:"2-digit",minute:"2-digit",hour12:false});
-const ago=ms=>{const s=Math.max(0,Math.round(ms/1000));return s<60?`hace ${s} s`:`hace ${Math.floor(s/60)} min`};
+const ago=ms=>{const s=Math.max(0,Math.round(ms/1000));return s<60?`hace ${s} s`:s<3600?`hace ${Math.floor(s/60)} min`:s<86400?`hace ${Math.floor(s/3600)} h`:`hace ${Math.floor(s/86400)} días`};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const num=n=>n.toLocaleString("es-CL");
 
 const S={running:true,seq:0,hist:[],alerts:[],last:{},e3cut:false,lowconf:false,e6:"normal",msgs:0,shiftStart:Date.now()-58*60e3,freshId:null,conf:[],pi:{temp:51,cpu:17,ram:1.9},
-  m:null,ph:null,phT:0,lastReg:null};
+  m:null,ph:null,phT:0,lastReg:null,live:false,liveMetrics:null,liveSystem:null,liveStations:{},liveBelt:null,
+  activeLot:null,activeLotTotal:0,apiOnline:false,apiError:""};
 
 const sim=E5Sim.crear(S,{clamp,dec,defs,t});
-sim.seed();
+const liveMode=E5Api.mode!=="sim";
+S.live=liveMode;
+if(liveMode)document.body.classList.add("live-mode");
+else sim.seed();
 
 /* ---------- recorrido de la mandarina por la cinta ----------
    Optimizado para la Raspberry Pi:
@@ -121,6 +124,7 @@ const marca=(m,st)=>{const a=m.an.filter(z=>z[2]===st);return a.some(z=>z[0]==="
 
 const render={
   cards(){
+    if(S.live){renderLiveCards();return}
     const now=Date.now(),ph=S.ph||{},m=S.m;
     const set=(st,state,pill,body,foot,light)=>{const c=$("c-"+st);c.dataset.s=state;c.querySelector(".pill").textContent=pill;if(body!=null)c.querySelector(".bd").innerHTML=body;c.querySelector(".a").textContent=foot;c.querySelector(".ft .light").className="light "+(light||"")};
     ["E1","E2","E3","E4"].forEach((st,k)=>{
@@ -155,7 +159,19 @@ const render={
     set("E6",st6,pill6,`<div class="kv"><span>Estado</span><b class="${S.e6==="normal"?"":"x"}">${t(S.e6)}</b><span>Movimiento</span><b>${mv}</b><span>Falla mecánica</span><b class="${S.e6==="normal"?"":"x"}">${S.e6==="normal"?"No":"Sí"}</b></div>`,
       "Última señal "+ago(now-S.last.E6.t),S.e6==="normal"?"ok":"falla");
   },
-  gnow(){const m=S.m,ph=S.ph;if(!m)return;
+  gnow(){const m=S.m,ph=S.ph;
+    if(S.live){
+      $("gid").textContent=m?m.id:"Sin lectura";
+      $("gwhere").textContent=m
+        ?(S.liveBelt&&S.liveBelt.estado_cinta==="normal"?"En cinta · posición no informada por E6":"Última mandarina recibida")
+        :"E6 aún no informa una mandarina en cinta";
+      const e3=m&&m.d.E3,e4=m&&m.d.E4;
+      $("gfacts").innerHTML=m
+        ?`<span>ID <b>${esc(m.id)}</b></span>${e3?`<span><b>${e3.diametro_mm} mm</b></span>`:""}<span class="verdict ${m.estado==="rechazo"?"rechazo":m.estado==="anomalia"?"anomalia":""}">${esc(EST[m.estado]?EST[m.estado][1]:"En proceso")}</span>${e4?catChip(e4.categoria_final):""}`
+        :"<span>Sin datos recientes</span>";
+      return
+    }
+    if(!m)return;
     $("gid").innerHTML=`<span>M-</span>${m.id.slice(-4)}`;
     let w;
     if(!S.running)w="Detenida, cinta con falla";
@@ -169,9 +185,12 @@ const render={
     $("gfacts").innerHTML=`<span>Entró <b>${hhmmss(m.realT0)}</b></span><span><b>${secs} s</b> en línea</span>${m.d.E3?`<span><b>${m.d.E3.diametro_mm} mm</b></span>`:""}<span class="verdict ${fin==="proceso"?"":fin}">${EST[fin][1]}</span>`},
   hist(){
     $("hist").innerHTML=S.hist.slice(0,100).map(m=>{const e=EST[m.estado],d=m.d;
-      return `<tr class="${m.id===S.freshId?"fresh":""}"><td class="id"><button type="button" class="fruit-link" data-fruit-id="${esc(m.id)}">${esc(m.id)}</button></td><td>${hhmmss(m.out)}</td><td class="r">${d.E3?d.E3.diametro_mm+" mm":"—"}</td><td>${catChip(d.E4&&d.E4.categoria_final)}</td><td><span class="est"><span class="light ${e[0]}"></span>${e[1]}</span></td></tr>`}).join("");
-    $("histCount").textContent=`${num(S.hist.length)} mandarinas en el turno`},
+      return `<tr class="${m.id===S.freshId?"fresh":""}"><td class="id"><button type="button" class="fruit-link" data-fruit-id="${esc(m.id)}">${esc(m.id)}</button></td><td>${m.out?hhmmss(m.out):"En proceso"}</td><td class="r">${d.E3?d.E3.diametro_mm+" mm":"—"}</td><td>${catChip(d.E4&&d.E4.categoria_final)}</td><td><span class="est"><span class="light ${e?e[0]:""}"></span>${e?e[1]:"En proceso"}</span></td></tr>`}).join("");
+    $("histCount").textContent=S.live
+      ?`${num(S.activeLotTotal)} mandarinas en el lote · mostrando ${num(S.hist.length)} recientes`
+      :`${num(S.hist.length)} mandarinas en el turno`},
   openFruit(id){
+    if(S.live){loadLiveFruit(id);return}
     const m=S.hist.find(f=>f.id===id);if(!m)return;
     const d=m.d,category=d.E4&&CAT[d.E4.categoria_final]?CAT[d.E4.categoria_final][0]:"Sin clasificación";
     const facts=[
@@ -202,6 +221,7 @@ const render={
     if(!rows.length)$("alerts").innerHTML="<li class=\"info\"><span class=\"msg\">No hay alertas para estos filtros.</span></li>";
     const h=Date.now()-3600e3;$("alCount").textContent=S.alerts.filter(a=>a.sev!=="info"&&a.t>h).length+" en la última hora"},
   summary(){
+    if(S.live){renderLiveSummary();return}
     const now=Date.now(),recent=S.hist.filter(m=>m.out>now-3600e3);
     const rejected=S.hist.filter(m=>m.d.E4&&m.d.E4.categoria_final==="rechazo").length;
     const total=Math.max(1,S.hist.length);
@@ -221,6 +241,7 @@ const render={
     $("summaryAlertsDetail").textContent=critical?`${critical} falla(s) en E6`:"Última hora";
     $("summaryAlerts").className=critical?"danger":active?"warning":""},
   kpis(){
+    if(S.live){renderLiveKpis();return}
     const now=Date.now(),H=S.hist,last=H.filter(m=>m.out>now-3600e3);
     $("kFph").innerHTML=`${num(last.length)}<small>mandarinas</small>`;
     $("kFphS").textContent=last.length>1?`Una cada ${Math.round(3600/last.length)} s en promedio`:"En los últimos 60 min";
@@ -242,6 +263,7 @@ const render={
     $("seq").innerHTML=avg.map((v,i)=>`<div style="flex:${v}"><b>${dec(v)} s</b><span>E${i+1}</span></div>`).join("");
     $("seqS").textContent=`Proceso promedio por mandarina: ${dec(tot)} s, sin contar el traslado en la cinta`},
   health(){
+    if(S.live){renderLiveHealth();return}
     const p=S.pi;
     const conn=S.e3cut?4:5,L=c=>`<span class="light ${c}"></span>`;
     $("health").innerHTML=[
@@ -267,11 +289,264 @@ const render={
     })},
   top(){
     $("clock").textContent=hhmmss(Date.now());$("turno").textContent=hhmm(S.shiftStart);
+    if(S.live){
+      $("lote").textContent=S.activeLot||"Sin lotes";
+      const belt=S.liveBelt;
+      const state=belt?belt.estado_cinta:null;
+      const status=$("connectionStatus");
+      status.dataset.state=S.apiOnline?"online":"offline";
+      status.textContent=S.apiOnline
+        ?(S.apiError?"E5 en línea · datos parciales":"E5 conectado")
+        :"Sin conexión con E5";
+      const bs=$("beltState");
+      bs.classList.toggle("stop",state==="detenida"||state==="falla_mecanica");
+      bs.querySelector("span").textContent=!belt?"Sin señal de cinta":
+        state==="normal"?"Cinta en marcha":state==="detenida"?"Cinta detenida":"Falla mecánica";
+      const bc=$("beacon");
+      const failed=state==="falla_mecanica"||Boolean(belt&&belt.falla_mecanica_detectada);
+      bc.classList.toggle("on",failed);
+      bc.querySelector("span").textContent=failed?"Baliza y sirena activas":"Baliza apagada";
+      $("stopbar").hidden=!failed;
+      $("stopmsg").textContent=failed?"E6 informa una falla mecánica.":"";
+      return
+    }
+    const connection=$("connectionStatus");
+    connection.dataset.state="loading";
+    connection.textContent="Modo demostración";
     const bs=$("beltState");bs.classList.toggle("stop",!S.running);bs.querySelector("span").textContent=S.running?"Cinta en marcha":"Cinta detenida";
     const bc=$("beacon");bc.classList.toggle("on",S.e6==="falla_mecanica");bc.querySelector("span").textContent=S.e6==="falla_mecanica"?"Baliza y sirena activas":"Baliza apagada";
     const was=$("stopbar").hidden;$("stopbar").hidden=S.running;if(was!==S.running){requestAnimationFrame(marks)}},
   all(){render.cards();render.gnow();render.hist();render.alerts();render.kpis();render.summary();render.top()}
 };
+
+function dateMs(value){
+  const parsed=Date.parse(value||"");
+  return Number.isFinite(parsed)?parsed:0
+}
+function traceToModel(trace){
+  const details={E1:trace.e1,E2:trace.e2,E3:trace.e3,E4:trace.e4};
+  const alerts=(trace.alertas||[]).map(a=>[a.severidad,a.mensaje,a.estacion]);
+  return {id:trace.id_fruta,id_lote:trace.id_lote,realT0:dateMs(trace.ingreso),out:dateMs(trace.salida),
+    d:details,an:alerts,estado:trace.estado,alertCount:alerts.length}
+}
+function summaryToModel(fruta,idLote){
+  const d={
+    E1:null,
+    E2:fruta.calidad_visual?{calidad_visual:fruta.calidad_visual,confianza_visual:fruta.confianza_visual,defectos_detectados:fruta.defectos_detectados||[]}:null,
+    E3:fruta.diametro_mm==null?null:{diametro_mm:fruta.diametro_mm,tamano:fruta.tamano},
+    E4:fruta.categoria_final?{categoria_final:fruta.categoria_final,probabilidad:fruta.probabilidad,requiere_revision_manual:null}:null
+  };
+  return {id:fruta.id_fruta,id_lote:idLote,realT0:dateMs(fruta.ingreso),out:dateMs(fruta.salida),
+    d:d,an:[],estado:fruta.estado,alertCount:fruta.alertas||0}
+}
+function setLiveMessage(message,isError){
+  const box=$("liveError");
+  box.textContent=message||"";
+  box.dataset.state=isError?"error":"warning"
+}
+function renderLiveCards(){
+  const now=Date.now();
+  const set=(station,state,pill,body,foot,light)=>{
+    const card=$("c-"+station);
+    card.dataset.s=state;
+    card.querySelector(".pill").textContent=pill;
+    card.querySelector(".bd").innerHTML=body;
+    card.querySelector(".a").textContent=foot;
+    card.querySelector(".ft .light").className="light "+light
+  };
+  ["E1","E2","E3","E4"].forEach(st=>{
+    const signal=S.liveStations[st],last=S.last[st],fruit=last&&last.m,d=fruit&&fruit.d[st];
+    const state=!signal||signal.estado==="sin_senal"?"sinsenal":signal.estado==="falla"?"falla":"ok";
+    let body="<div class=\"kv\"><span>Lectura</span><b>Esperando el primer envío</b></div>";
+    if(d){
+      if(st==="E1")body=`<div class="kv"><span>Imagen</span><b>${d.validez_imagen?"Válida":"No válida"}</b><span>Captura</span><b>${esc(t(d.estado_captura))}</b><span>Posición</span><b>${d.posicion_correcta?"Correcta":"Incorrecta"}</b></div>`;
+      else if(st==="E2")body=`<div class="kv"><span>Calidad</span><b>${esc(t(d.calidad_visual))}</b><span>Confianza</span><b>${dec(d.confianza_visual,2)}</b><span>Defectos</span><b>${d.defectos_detectados&&d.defectos_detectados.length?esc(defs(d.defectos_detectados)):"Ninguno"}</b></div>`;
+      else if(st==="E3")body=`<div class="kv"><span>Diámetro</span><b>${num(d.diametro_mm)} mm</b><span>Tamaño</span><b>${esc(t(d.tamano))}</b></div>`;
+      else body=`<div class="kv"><span>Categoría</span><b>${esc(CAT[d.categoria_final]?CAT[d.categoria_final][0]:d.categoria_final||"Sin clasificar")}</b><span>Probabilidad</span><b>${d.probabilidad==null?"—":dec(d.probabilidad,2)}</b><span>Revisión manual</span><b>${d.requiere_revision_manual==null?"—":d.requiere_revision_manual?"Sí":"No"}</b></div>`
+    }else if(signal&&signal.id_fruta){
+      body=`<div class="kv"><span>Último ID</span><b>${esc(signal.id_fruta)}</b><span>Detalle</span><b>No disponible</b></div>`
+    }
+    const foot=signal&&signal.ultima_lectura
+      ?`Último: ${signal.id_fruta||"—"} · ${ago(now-dateMs(signal.ultima_lectura))}`
+      :"Sin lectura recibida";
+    set(st,state,state==="ok"?"Conectada":state==="falla"?"Con falla":"Sin lectura",body,foot,
+      state==="ok"?"ok":state==="falla"?"falla":"falla")
+  });
+  const metricas=S.liveMetrics||{},total=S.activeLotTotal||0;
+  set("E5",S.apiOnline?"ok":"falla",S.apiOnline?"API disponible":"Sin conexión",
+    `<div class="kv"><span>Lote reciente</span><b>${esc(S.activeLot||"Sin lotes")}</b><span>Frutas del lote</span><b>${num(total)}</b><span>Procesadas hoy</span><b>${num(metricas.frutas_turno||0)}</b></div>`,
+    S.apiOnline?"Base de datos disponible":"API no disponible",S.apiOnline?"ok":"falla");
+
+  const belt=S.liveBelt,signal=S.liveStations.E6;
+  const state=!signal||signal.estado==="sin_senal"?"sinsenal":
+    signal.estado==="falla"||belt&&belt.falla_mecanica_detectada?"falla":"ok";
+  const beltText=belt&&belt.estado_cinta?t(belt.estado_cinta):"Sin lectura";
+  const body=belt
+    ?`<div class="kv"><span>Estado</span><b>${esc(beltText)}</b><span>Falla mecánica</span><b>${belt.falla_mecanica_detectada?"Sí":"No"}</b><span>Mandarina</span><b>${esc(belt.id_fruta||"No identificada")}</b></div>`
+    :"<div class=\"kv\"><span>Estado</span><b>Esperando el primer heartbeat</b></div>";
+  const foot=signal&&signal.ultima_lectura
+    ?`Último heartbeat · ${ago(now-dateMs(signal.ultima_lectura))}`
+    :"Sin señal de E6";
+  set("E6",state,state==="ok"?"Conectada":state==="falla"?"Falla mecánica":"Sin lectura",body,foot,
+    state==="ok"?"ok":state==="falla"?"falla":"falla")
+}
+function renderLiveSummary(){
+  const metrics=S.liveMetrics||{},alerts=S.alerts;
+  const classified=Object.values(metrics.por_categoria||{}).reduce((sum,value)=>sum+value,0);
+  const active=alerts.filter(a=>a.sev!=="info").length;
+  const critical=alerts.filter(a=>a.sev==="falla"&&a.st==="E6").length+
+    (S.liveBelt&&(S.liveBelt.estado_cinta==="falla_mecanica"||S.liveBelt.falla_mecanica_detectada)?1:0);
+  const missing=["E1","E2","E3","E4","E6"].filter(st=>!S.liveStations[st]||S.liveStations[st].estado==="sin_senal");
+  const stopped=S.liveBelt&&S.liveBelt.estado_cinta==="detenida";
+  $("alertNavCount").textContent=String(active);
+  $("alertNavCount").setAttribute("aria-label",`${active} alertas activas`);
+  $("alertNavCount").hidden=active===0;
+  $("summaryLineValue").textContent=critical?"Falla en cinta":stopped?"Cinta detenida":missing.length?"Esperando estaciones":"Operando";
+  $("summaryLineDetail").textContent=critical?"E6 informa una falla mecánica":stopped?"E6 informa que la cinta está detenida":
+    missing.length?`${missing.length} estación(es) sin lecturas`:"Señal recibida de todas las estaciones";
+  $("summaryLine").className=critical?"danger":stopped||missing.length?"warning":"";
+  $("summaryThroughputValue").textContent=`${num(metrics.frutas_ultima_hora||0)} mand./h`;
+  $("summaryThroughputDetail").textContent="Lecturas cerradas en los últimos 60 min";
+  $("summaryRejectValue").textContent=`${dec(metrics.porcentaje_rechazo||0)} %`;
+  $("summaryRejectDetail").textContent=`${num(metrics.rechazadas||0)} de ${num(classified)} clasificadas`;
+  $("summaryAlertsValue").textContent=`${active} ${active===1?"alerta":"alertas"}`;
+  $("summaryAlertsDetail").textContent=critical?`${critical} falla(s) en E6`:"Alertas activas recibidas por E5";
+  $("summaryAlerts").className=critical?"danger":active?"warning":""
+}
+function renderLiveKpis(){
+  const metrics=S.liveMetrics||{},categories=metrics.por_categoria||{},series=metrics.frutas_por_hora||[];
+  const hourly=metrics.frutas_ultima_hora||0;
+  $("kFph").innerHTML=`${num(hourly)}<small>mandarinas</small>`;
+  $("kFphS").textContent="Clasificadas en los últimos 60 min";
+  const buckets=new Array(12).fill(0),now=Date.now();
+  series.forEach(item=>{
+    const age=now-dateMs(item.hora),index=11-Math.floor(age/3600e3);
+    if(index>=0&&index<buckets.length)buckets[index]=item.cantidad
+  });
+  const max=Math.max(1,...buckets),points=buckets.map((value,index)=>[index*240/11,48-value/max*42]);
+  const line=points.map((point,index)=>(index?"L":"M")+point[0].toFixed(1)+","+point[1].toFixed(1)).join("");
+  $("spark").innerHTML=`<line x1="0" x2="240" y1="48" y2="48" stroke="var(--rule)" stroke-width="1"/><path d="${line}L240,52L0,52Z" fill="var(--ok)" fill-opacity=".12"/><path d="${line}" fill="none" stroke="var(--ok)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  const total=Object.values(categories).reduce((sum,value)=>sum+value,0);
+  const rejected=categories.rechazo||0;
+  $("kRej").innerHTML=`${dec(metrics.porcentaje_rechazo||0)}<small>%</small>`;
+  $("kRejS").textContent=`${num(rejected)} de ${num(total)} mandarinas clasificadas`;
+  const anomalies={E1:0,E2:0,E3:0,E4:0,E6:0};
+  S.alerts.forEach(alert=>{if(alert.sev!=="info"&&Object.hasOwn(anomalies,alert.st))anomalies[alert.st]++});
+  $("kAno").textContent=`${S.alerts.filter(alert=>alert.sev!=="info").length} alertas activas`;
+  $("mix").innerHTML=Object.entries(categories).filter(([,count])=>count>0)
+    .map(([category,count])=>`<i style="--c:var(${CAT[category]?CAT[category][1]:"--off"});flex:${count}" title="${esc(CAT[category]?CAT[category][0]:category)}: ${count}"></i>`).join("");
+  $("legend").innerHTML=Object.entries(categories).map(([category,count])=>
+    `<span class="chip" style="--c:var(${CAT[category]?CAT[category][1]:"--off"})">${esc(CAT[category]?CAT[category][0]:category)}<b>${total?Math.round(count/total*100):0}%</b></span>`).join("");
+  const maxAlerts=Math.max(1,...Object.values(anomalies));
+  $("bars").innerHTML=Object.entries(anomalies).map(([station,count])=>
+    `<span>${station} ${NAMES[station].toLowerCase()}</span><span class="bar"><i style="width:${count/maxAlerts*100}%"></i></span><b>${count}</b>`).join("");
+  $("seq").textContent="Tiempo por etapa no disponible en las lecturas recibidas";
+  $("seqS").textContent="E5 no estima duraciones que las estaciones no informan"
+}
+function renderLiveHealth(){
+  const system=S.liveSystem||{},stations=Object.values(S.liveStations);
+  const connected=stations.filter(station=>station.estado==="ok"||station.estado==="falla").length;
+  const display=(value,suffix)=>value==null?"No disponible":`${num(Math.round(value*10)/10)}${suffix}`;
+  const light=state=>`<span class="light ${state}"></span>`;
+  $("health").innerHTML=[
+    ["Estaciones",`${light(connected===5?"ok":"alerta")}${connected} de 5 con lectura`],
+    ["Servidor E5",`${light(S.apiOnline?"ok":"falla")}${S.apiOnline?"En línea":"Sin conexión"}`],
+    ["Temperatura",display(system.temperatura_c," °C")],
+    ["CPU",display(system.cpu_porcentaje," %")],
+    ["Memoria",display(system.ram_porcentaje," %")],
+    ["Almacenamiento",display(system.almacenamiento_porcentaje," %")],
+    ["Internet","No requerido"],
+    ["Base de datos",S.apiOnline?"Conectada":"No disponible"]
+  ].map(([label,value])=>`<div><span>${label}</span><b>${value}</b></div>`).join("");
+  $("uptime").textContent=S.apiOnline?`Última actualización ${hhmmss(Date.now())}`:"Sin conexión con E5"
+}
+async function loadLiveFruit(id){
+  const detail=$("fruitDetail");
+  detail.hidden=false;
+  detail.innerHTML=`<p role="status">Consultando trazabilidad de ${esc(id)}…</p>`;
+  try{
+    const fruit=await E5Api.getFruta(id),model=traceToModel(fruit),d=model.d;
+    const category=d.E4&&CAT[d.E4.categoria_final]?CAT[d.E4.categoria_final][0]:"Sin clasificación";
+    const facts=[
+      ["Lote",fruit.id_lote],["Estado",EST[fruit.estado]?EST[fruit.estado][1]:fruit.estado],
+      ["Ingreso",fruit.ingreso?hhmmss(dateMs(fruit.ingreso)):"Sin dato"],["Salida",fruit.salida?hhmmss(dateMs(fruit.salida)):"En proceso"],
+      ["Imagen E1",d.E1?(d.E1.validez_imagen?"Válida":"No válida"):"Sin dato"],
+      ["Captura E1",d.E1?t(d.E1.estado_captura):"Sin dato"],
+      ["Posición E1",d.E1?(d.E1.posicion_correcta?"Correcta":"Incorrecta"):"Sin dato"],
+      ["Calidad visual",d.E2?t(d.E2.calidad_visual):"Sin dato"],
+      ["Confianza visual",d.E2?dec(d.E2.confianza_visual,2):"Sin dato"],
+      ["Defectos",d.E2&&d.E2.defectos_detectados.length?defs(d.E2.defectos_detectados):"Ninguno"],
+      ["Diámetro",d.E3?`${d.E3.diametro_mm} mm`:"Sin dato"],["Tamaño",d.E3?t(d.E3.tamano):"Sin dato"],
+      ["Categoría final",category],["Probabilidad",d.E4?dec(d.E4.probabilidad,2):"Sin dato"],
+      ["Revisión manual",d.E4?(d.E4.requiere_revision_manual?"Sí":"No"):"Sin dato"],["Alertas",String(model.an.length)]
+    ];
+    detail.innerHTML=`<header><h2>Detalle de ${esc(id)}</h2><button type="button" class="detail-close" id="closeFruitDetail">Cerrar detalle</button></header><dl class="fruit-facts">${facts.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value==null?"Sin dato":value)}</dd></div>`).join("")}</dl><p class="s" style="margin-top:.75rem">${model.an.length?model.an.map(a=>`${esc(a[2])}: ${esc(a[1])}`).join(" · "):"Sin anomalías registradas"}</p>`;
+    $("closeFruitDetail").addEventListener("click",()=>{detail.hidden=true})
+  }catch(error){
+    detail.innerHTML=`<p role="alert">No se pudo consultar la trazabilidad de ${esc(id)}: ${esc(error.message)}</p><button type="button" class="detail-close" id="closeFruitDetail">Cerrar</button>`;
+    $("closeFruitDetail").addEventListener("click",()=>{detail.hidden=true})
+  }
+}
+let liveRefreshTimer=0,liveRefreshInProgress=false;
+async function refreshLiveData(){
+  if(liveRefreshInProgress)return;
+  liveRefreshInProgress=true;
+  try{
+    const [lotes,stationData,alertData,system]=await Promise.all([
+      E5Api.getLotes(),E5Api.getEstaciones(),E5Api.getAlertas(),E5Api.getSistema()
+    ]);
+    if(!Array.isArray(lotes))throw new Error("La respuesta de lotes no tiene el formato esperado");
+    const lote=lotes[0]||null;
+    const [metrics,fruitData]=lote
+      ?await Promise.all([E5Api.getMetricas(lote.id_lote),E5Api.getFrutas({lote:lote.id_lote,limit:100})])
+      :await Promise.all([E5Api.getMetricas(),Promise.resolve({frutas:[],total_frutas:0})]);
+    const stations=stationData.estaciones||[];
+    const traceIds=[...new Set(stations.map(station=>station.id_fruta).filter(Boolean))];
+    const traces=await Promise.allSettled(traceIds.map(id=>E5Api.getFruta(id)));
+    const traceById={};
+    const traceErrors=[];
+    traces.forEach((result,index)=>{
+      if(result.status==="fulfilled")traceById[traceIds[index]]=traceToModel(result.value);
+      else traceErrors.push(`${traceIds[index]}: ${result.reason.message}`)
+    });
+    S.activeLot=lote?lote.id_lote:null;
+    S.activeLotTotal=lote?lote.total_frutas||0:0;
+    S.liveMetrics=metrics;
+    S.liveSystem=system;
+    S.liveStations=Object.fromEntries(stations.map(station=>[station.estacion,station]));
+    S.liveBelt=S.liveStations.E6||null;
+    S.e6=S.liveBelt&&S.liveBelt.estado_cinta||"sin_senal";
+    S.running=S.liveBelt&&S.liveBelt.estado_cinta==="normal"&&!S.liveBelt.falla_mecanica_detectada;
+    S.alerts=(alertData.alertas||[]).map(alert=>({
+      sev:alert.severidad,st:alert.estacion,msg:alert.mensaje,ref:alert.id_fruta,t:dateMs(alert.creada_en)
+    }));
+    S.hist=(fruitData.frutas||[]).map(fruta=>summaryToModel(fruta,S.activeLot));
+    S.last={};
+    stations.forEach(station=>{
+      if(station.estacion==="E6"||!station.ultima_lectura)return;
+      const fruit=traceById[station.id_fruta];
+      S.last[station.estacion]={t:dateMs(station.ultima_lectura),m:fruit||null,flag:station.severidad_ultima||null}
+    });
+    const e6Fruit=S.liveBelt&&S.liveBelt.id_fruta&&traceById[S.liveBelt.id_fruta];
+    S.m=e6Fruit||S.hist.find(fruta=>fruta.estado==="proceso")||null;
+    S.lastReg=S.hist.find(fruta=>fruta.out)||null;
+    S.freshId=S.hist.length?S.hist[0].id:null;
+    S.shiftStart=dateMs(metrics.desde)||S.shiftStart;
+    S.apiOnline=true;
+    S.apiError=traceErrors.join("; ");
+    setLiveMessage(S.apiError?`No se pudieron cargar algunos detalles de fruta: ${S.apiError}`:"",Boolean(S.apiError));
+    render.all();render.health();render.top()
+  }catch(error){
+    S.apiOnline=false;
+    S.apiError=error.message;
+    setLiveMessage(`No se pudo actualizar el dashboard desde E5: ${error.message}`,true);
+    render.top();render.health()
+  }finally{
+    liveRefreshInProgress=false;
+    clearTimeout(liveRefreshTimer);
+    liveRefreshTimer=setTimeout(refreshLiveData,5000)
+  }
+}
 
 /* ---------- navegación y vistas de detalle ---------- */
 function fechaComunicacion(value){
@@ -375,15 +650,24 @@ function failBelt(){if(!S.running)return;const ph=S.ph;const at=ph.t==="proc"?"E
   $("bFail").textContent="Reanudar cinta";render.all();$("resumeBtn").focus()}
 function resume(){if(S.running)return;sim.e6send("normal",false);S.running=true;
   sim.addAlert("info","E6","Cinta reanudada");$("bFail").textContent="Simular falla de cinta";render.all();programar()}
-$("bFail").onclick=()=>S.running?failBelt():resume();
-$("resumeBtn").onclick=resume;
-$("bE3").onclick=e=>{S.e3cut=!S.e3cut;e.target.setAttribute("aria-pressed",S.e3cut);e.target.textContent=S.e3cut?"Restablecer señal de E3":"Cortar señal de E3";render.all()};
-$("bLow").onclick=e=>{S.lowconf=!S.lowconf;e.target.setAttribute("aria-pressed",S.lowconf);e.target.textContent=S.lowconf?"Normalizar confianza de E2":"Bajar confianza de E2"};
 
 /* ---------- arranque ---------- */
-setInterval(()=>{if(S.running&&!S.moving&&Date.now()-S.last.E6.t>20e3)sim.e6send("normal",false)},1000);
-setInterval(()=>{render.cards();render.gnow();render.top();render.summary();sim.pasoPi();render.health()},1000);
-setInterval(()=>render.kpis(),5000);
+if(liveMode){
+  S.running=false;
+  $("bFail").disabled=true;
+  $("resumeBtn").hidden=true;
+  render.gnow();render.cards();render.summary();render.top();render.health();
+  refreshLiveData()
+}else{
+  $("bFail").onclick=()=>S.running?failBelt():resume();
+  $("resumeBtn").onclick=resume;
+  $("bE3").onclick=e=>{S.e3cut=!S.e3cut;e.target.setAttribute("aria-pressed",S.e3cut);e.target.textContent=S.e3cut?"Restablecer señal de E3":"Cortar señal de E3";render.all()};
+  $("bLow").onclick=e=>{S.lowconf=!S.lowconf;e.target.setAttribute("aria-pressed",S.lowconf);e.target.textContent=S.lowconf?"Normalizar confianza de E2":"Bajar confianza de E2"};
+  setInterval(()=>{if(S.running&&!S.moving&&Date.now()-S.last.E6.t>20e3)sim.e6send("normal",false)},1000);
+  setInterval(()=>{render.cards();render.gnow();render.top();render.summary();sim.pasoPi();render.health()},1000);
+  setInterval(()=>render.kpis(),5000);
+  sim.pasoPi();render.all();render.health();marks();startFruit()
+}
 setInterval(()=>{
   if(location.hash==="#imagenes-e1")loadE1Images();
   if(location.hash==="#comunicaciones")loadCommunicationLogs();
@@ -392,7 +676,6 @@ addEventListener("resize",marks);
 addEventListener("orientacion",()=>{render.hist();requestAnimationFrame(marks)});
 /* Si cambia el tamaño de la fila de la cinta o de una tarjeta por otra causa, se vuelve a medir. */
 if(window.ResizeObserver){const ro=new ResizeObserver(()=>marks());ro.observe(beltrow);for(let k=1;k<=4;k++)ro.observe($("c-E"+k))}
-sim.pasoPi();render.all();render.health();marks();startFruit();
 render.prediction();
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(marks);
 try{navigator.wakeLock&&navigator.wakeLock.request("screen").catch(()=>{})}catch(e){}
