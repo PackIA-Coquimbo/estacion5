@@ -38,7 +38,7 @@ Estado al 11 de diciembre: router listo, Pi con la API funcionando (2 de diciemb
 | Monitor + cable **micro-HDMI a HDMI** | Pantalla del dashboard de E5 | ✅ |
 | Teclado (y mouse) USB | Instalación y emergencias | ✅ Teclado |
 | Notebook del equipo | Configurar el router, entrar por SSH, probar | ✅ |
-| Adaptador USB a LAN (notebook de E4) | E4 por cable | ⏳ POR CONFIRMAR que exista |
+| Adaptador USB a LAN (notebook de E4) | E4 por cable | ✅ Probado el 4/12 |
 | Ethernet Shield / W5500 o notebook puente para E6 | E6 (Arduino) no tiene red | ⏳ POR DECIDIR con E6 |
 | Tubos PVC, abrazaderas, tees | Ordenar cables bajo la cinta | ✅ (codos y uniones ⏳) |
 | Batería RTC para la Pi 5 | Que la hora no se pierda al apagar sin internet | ⏳ POR CONFIRMAR (ver paso 8.3) |
@@ -80,9 +80,9 @@ Estado al 11 de diciembre: router listo, Pi con la API funcionando (2 de diciemb
 |---|---|---|---|
 | Router | `192.168.0.1` | — | TP-Link AX1800 |
 | **Pi E5** | **`192.168.0.10`** | **Router LAN 1** | Raspberry Pi 5 |
-| E1 | `192.168.0.11` | Switch | ⏳ POR CONFIRMAR |
-| E2 | `192.168.0.12` | Router LAN 2 | Raspberry Pi (⏳ confirmar con E2) |
-| E3 | `192.168.0.13` | Router LAN 3 | ⏳ POR CONFIRMAR |
+| E1 | `192.168.0.11` | Switch | Notebook con RJ45 |
+| E2 | `192.168.0.12` | Router LAN 2 | Raspberry Pi |
+| E3 | `192.168.0.13` | Router LAN 3 | Raspberry Pi |
 | E4 | `192.168.0.14` | Switch | Arduino por USB a notebook puente con adaptador USB-LAN |
 | E6 | `192.168.0.16` | Switch | Arduino; ⏳ shield/W5500 o notebook puente |
 | Switch | — | Router LAN 4 | D-Link DES-1005A |
@@ -348,7 +348,8 @@ curl.exe -X POST http://192.168.0.10:8000/api/v1/ingest/e6 -H "Content-Type: app
 **Casos especiales:**
 - **E4:** Arduino por USB a un notebook; el notebook corre el programa puente (serial → HTTP, lo escribe E4) y va por cable con adaptador USB-LAN. La reserva `.14` se hace con la **MAC del adaptador**. Notebook sin suspensión y con Wi-Fi apagado. Detalle: `docs/integracion/puente-e4-notebook.md`.
 - **E6:** ⏳ POR DECIDIR: Ethernet Shield/W5500 sobre el Arduino (usa pines 10-13 y el 4 si tiene SD; revisar que no choquen con motores/sensores) **o** notebook puente como E4.
-- **E1 y E3:** ⏳ POR CONFIRMAR qué equipo usan y si tienen RJ45.
+- **E1:** notebook con RJ45; falta conectarlo por cable y que envíe su mensaje real.
+- **E3:** Raspberry Pi; ya envió un `POST` con `201` el 4/12; falta que su programa envíe el mensaje real.
 
 ---
 
@@ -451,9 +452,7 @@ sudo date -s "2026-12-11 10:30:00"
 | Pendiente | Quién |
 |---|---|
 | Conseguir 7 cables de red más (y medir largos siguiendo el recorrido bajo la cinta) | Todos |
-| Equipo de E1 y E3, y si tienen RJ45 | Con cada estación |
 | Cómo se conecta E6 (shield/W5500 o notebook puente) | Con E6 |
-| Confirmar adaptador USB-LAN del notebook de E4 | Con E4 |
 | microSD de repuesto (y a futuro SSD por USB) | Todos |
 | Batería RTC para la hora sin internet | Todos |
 | Relé y baliza de E5: cómo y dónde se conectan | Todos |
