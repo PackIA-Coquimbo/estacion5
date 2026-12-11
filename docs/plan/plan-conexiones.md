@@ -271,7 +271,7 @@ cd ~
 git clone https://github.com/PackIA-Coquimbo/estacion5.git estacion5-backend
 cd estacion5-backend
 cp .env.example .env
-nano .env                                        # cambiar API_BIND_ADDRESS=127.0.0.1 por API_BIND_ADDRESS=192.168.0.10 (guardar: Ctrl+O, Enter; salir: Ctrl+X)
+nano .env                                        # cambiar API_BIND_ADDRESS=127.0.0.1 por API_BIND_ADDRESS=0.0.0.0 (guardar: Ctrl+O, Enter; salir: Ctrl+X)
 docker compose -f docker-compose.yml up -d --build
 ```
 
@@ -633,7 +633,7 @@ No hace falta esperar al switch: las fases 1 a 4 se pueden hacer solo con el rou
 | `ssh` avisa *REMOTE HOST IDENTIFICATION HAS CHANGED* | Se reinstaló la Pi con la misma IP | En el notebook: `ssh-keygen -R 192.168.0.10` y volver a entrar |
 | `apt update` o `get.docker.com` fallan | El router no tiene internet | Revisar el cable WAN o usar el plan B de la sección 12 |
 | `docker: permission denied` | Falta aplicar el permiso de Docker | Salir con `exit` y volver a entrar por SSH |
-| `/docs` abre en la Pi pero no desde el notebook | Falta el `.env` con `API_BIND_ADDRESS=192.168.0.10` (paso 2.7), o el notebook está en otra red | En la Pi: `grep API_BIND .env` debe mostrar `192.168.0.10` (si no, corregir y repetir `docker compose -f docker-compose.yml up -d`). Confirmar que el notebook esté en `PackIA-Linea` y no en la red de la universidad |
+| `/docs` abre en la Pi pero no desde el notebook | Falta el `.env` con `API_BIND_ADDRESS=0.0.0.0` (paso 2.7), o el notebook está en otra red | En la Pi: `grep API_BIND .env` debe mostrar `0.0.0.0` (si no, corregir y repetir `docker compose -f docker-compose.yml up -d`). Confirmar que el notebook esté en `PackIA-Linea` y no en la red de la universidad |
 | La API responde **422** | El mensaje no cumple el contrato v3 (o la Pi tiene una versión vieja de la API) | Leer el detalle de la respuesta: dice qué campo falla. Ver la nota de la Fase 3 |
 | Un ESP32 no encuentra la red | Está buscando 5 GHz o la red usa solo WPA3 | Conectarlo a `PackIA-Linea` (2,4 GHz) con WPA2 |
 | Cortes intermitentes por Wi-Fi | Interferencia de otras redes | Pasar ese equipo a cable o fijar un canal en 1.5 (en 2,4 GHz: 1, 6 u 11) |

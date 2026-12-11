@@ -208,12 +208,13 @@ cd ~
 git clone https://github.com/PackIA-Coquimbo/estacion5.git estacion5-backend
 cd estacion5-backend
 cp .env.example .env
-sed -i 's/^API_BIND_ADDRESS=.*/API_BIND_ADDRESS=192.168.0.10/' .env
-grep API_ .env                                   # debe decir API_BIND_ADDRESS=192.168.0.10 y API_PORT=8000
+sed -i 's/^API_BIND_ADDRESS=.*/API_BIND_ADDRESS=0.0.0.0/' .env
+grep API_ .env                                   # debe decir API_BIND_ADDRESS=0.0.0.0 y API_PORT=8000
 docker compose -f docker-compose.yml up -d --build
 ```
 
 - La primera vez tarda varios minutos (descarga Python para ARM64).
+- `API_BIND_ADDRESS=0.0.0.0` y no `192.168.0.10`: con la IP fija, si Docker arranca antes de que el router le entregue la IP a la Pi, la API queda detenida después de un reinicio (`cannot assign requested address`). Las estaciones igual usan `http://192.168.0.10:8000`.
 - ⚠️ **No te saltes el `.env`.** Sin él la API solo responde dentro de la Pi.
 - Usa siempre `-f docker-compose.yml` en la Pi (sin el modo desarrollo).
 
@@ -437,7 +438,8 @@ sudo date -s "2026-12-11 10:30:00"
 | `could not resolve host` | Sin internet o red lenta | Revisar el cable WAN, reintentar; `ping 192.168.0.1` debe dar pocos ms |
 | `Input/output error` o `Read-only file system` | **microSD dañada** | Cambiar la microSD. Regrabarla no sirve |
 | `docker: permission denied` | Falta aplicar el permiso | `exit` y volver a entrar por SSH |
-| La API abre en la Pi pero no desde el notebook | Falta `API_BIND_ADDRESS=192.168.0.10` en `.env` | `grep API_BIND .env`, corregir y `docker compose -f docker-compose.yml up -d` |
+| La API abre en la Pi pero no desde el notebook | `API_BIND_ADDRESS` quedó en `127.0.0.1` en `.env` | `grep API_BIND .env`, cambiar a `0.0.0.0` y `docker compose -f docker-compose.yml up -d` |
+| Después de reiniciar la Pi la API no responde y `docker compose ps -a` muestra `Exited (255)` | `API_BIND_ADDRESS=192.168.0.10`: Docker arrancó antes de que la Pi tuviera esa IP | Cambiar a `API_BIND_ADDRESS=0.0.0.0` en `.env` y `docker compose -f docker-compose.yml up -d` |
 | `ERR_SSL_PROTOCOL_ERROR` | El navegador puso `https://` | Escribir `http://` explícito |
 | `/docs` en blanco | Sin internet (carga estilos en línea) | Normal offline. Probar con `curl` o el dashboard |
 | La API responde **422** | El mensaje no cumple el contrato v3 | Leer la respuesta: dice qué campo falla |
