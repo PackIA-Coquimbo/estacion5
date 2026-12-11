@@ -159,10 +159,10 @@ Lo que se necesita para hacer la Fase 4 del plan ([sección 6 del plan](../plan/
 
 | Estación | Equipo que envía los datos | ¿Puerto de red (RJ45)? | Distancia al router (por el recorrido del cable) | Puerto asignado | MAC | IP reservada | `ping` a la Pi | `POST` con `201` |
 |---|---|---|---|---|---|---|---|---|
-| E1 | ⏳ Por preguntar | ⏳ | ⏳ | Switch | — | `192.168.0.11` | ⏳ | ⏳ |
-| E2 | Raspberry Pi | Sí | ⏳ | Router LAN 2 | — | `192.168.0.12` | ⏳ | ⏳ |
-| E3 | ⏳ Por preguntar | ⏳ | ⏳ | Router LAN 3 | — | `192.168.0.13` | ⏳ | ⏳ |
-| E4 | Arduino por USB a un notebook puente ([detalle](../integracion/puente-e4-notebook.md)) | Sí, con adaptador USB a LAN | ⏳ | Switch | MAC del adaptador ⏳ | `192.168.0.14` | ⏳ | ⏳ |
+| E1 | Notebook | Sí | ⏳ | Switch | — | `192.168.0.11` | ⏳ | ⏳ |
+| E2 | Raspberry Pi | Sí | ⏳ | Router LAN 2 | `88:A2:9E:43:81:37` | `192.168.0.12` ✅ | ⏳ | ✅ (2026-12-04, desde la Raspberry de E2) |
+| E3 | Raspberry Pi | Sí | ⏳ | Router LAN 3 | Reservada en el router ⏳ anotar | `192.168.0.13` ✅ | ⏳ | ✅ (2026-12-04, desde la Raspberry de E3) |
+| E4 | Arduino por USB a un notebook puente ([detalle](../integracion/puente-e4-notebook.md)) | Sí, con adaptador USB a LAN | ⏳ | Switch | `9C:69:D3:9A:09:6C` (adaptador USB a LAN, "Ethernet 2") | `192.168.0.14` ✅ | ⏳ | ✅ (2026-12-04, desde el notebook de E4) |
 | E6 | Arduino | No (Arduino UNO sin red) | ⏳ | Switch | ⏳ | `192.168.0.16` | ⏳ | ⏳ |
 
 ### 8.2 Preguntas para cada estación
@@ -199,10 +199,22 @@ Las reglas de la Fase 5 del plan aplican igual: el cable del router va a un puer
 | 6 cables de red: E1, E2, E3, E4, E6 y router-switch, más 2 de repuesto | Conexiones de la sección 8.3; el largo sale de las distancias de 8.1 | ❌ Hoy hay 2, ambos en uso (WAN y Pi) |
 | Adaptador USB a LAN para el notebook de E4 | Conexión por cable de E4 | ⏳ Confirmar que está disponible |
 | Cómo se conecta E6 por cable: Ethernet Shield o módulo W5500 para el Arduino, o notebook puente como E4 | E6 no tiene puerto de red | ⏳ Decidir con E6 |
-| Qué equipo usa E1, E2 y E3 y si tiene puerto RJ45 | Completar 8.1 | ⏳ Preguntar (sección 8.2) |
+| Qué equipo usa E1, E2 y E3 y si tiene puerto RJ45 | Completar 8.1 | ✅ E1 notebook, E2 y E3 Raspberry Pi, todos con RJ45 |
 | Responsable y momento para conectar cada estación | Hacer los pasos 4.3 a 4.5 del plan con cada una | ⏳ Acordar |
 
-### 8.5 Listo cuando (del plan)
+### 8.5 Avance del 2026-12-04
+
+- **API caída al empezar:** desde el notebook `/docs` daba `ERR_CONNECTION_REFUSED` y `docker compose ps` salía vacío (el contenedor no estaba corriendo; no se sabe quién lo bajó). Docker está habilitado al arranque (`systemctl is-enabled docker` → `enabled`).
+- **`--build` falla en la línea:** `docker compose -f docker-compose.yml up -d --build` dio `network is unreachable` al descargar `python:3.11-slim`, porque la red de la línea no tiene internet. Se levantó sin `--build` (`docker compose -f docker-compose.yml up -d`) con la imagen ya construida. Regla: en la línea no se usa `--build`; actualizar la API (`git pull` y reconstruir) requiere conectar la Pi a internet.
+- **E3:** conectada por cable al router, con su MAC reservada en `192.168.0.13`. El `POST` a `/api/v1/ingest/e3` con `E3.json` respondió `201` (`"status":"success"`, `lectura_id` 1291). En la Raspberry de E3, `hostname -I` muestra `192.168.0.13` y su envío de prueba respondió `success`. El primer `POST` del log salió desde `192.168.0.124` (otro equipo); falta ver en el log de E5 un `POST` desde `192.168.0.13`, anotar la MAC y que el programa de E3 envíe su mensaje real.
+- **E4:** el notebook puente (Windows) tomó `192.168.0.14` por el adaptador USB a LAN (`9C:69:D3:9A:09:6C`) y su envío de prueba respondió `success`. En el Símbolo del sistema (CMD) `Invoke-RestMethod` no existe: usar PowerShell, o `curl` con las comillas internas como `\"`. Falta el programa puente real (Arduino → serial → HTTP).
+- **E2:** MAC `88:A2:9E:43:81:37` reservada en `192.168.0.12`, pero `eth0` aparece `NO-CARRIER` / `state DOWN`: no llegaba señal por el cable (problema físico de cable, conector o puerto). Resuelto en la línea: después `hostname -I` mostró su IP y el envío de prueba respondió `success`.
+- **Simulador:** en el log aparecieron `POST` a todas las rutas desde `192.168.0.174` (PC de Maicol, una sola conexión): era una prueba anterior del simulador; en los 5 minutos siguientes no llegó nada más. Esos datos simulados quedaron en la base de la Pi.
+- **Log:** para ver solo las estaciones, `docker logs packia_estacion5_api 2>&1 | grep -E "192.168.0.1[1-6]:"` (cuidado con el nombre del contenedor: con un error de tipeo el `grep` oculta el aviso y no muestra nada).
+- **Actualización de la API a `f56dc9a`** (PR 29, dashboard integrado): con el cable desconectado y la Pi en un Wi-Fi con internet, `git pull` y `docker compose -f docker-compose.yml build`; luego Wi-Fi apagado, cable puesto y `docker compose -f docker-compose.yml up -d`. El `up` va con el cable puesto porque la API escucha en `192.168.0.10`.
+- **Pendientes:** confirmar la hora de la Pi (sin internet no sincroniza el reloj y `docker logs --since` puede fallar; solución de fondo: pila para el RTC); decidir si se limpia la base antes del ensayo general; conectar E1 y definir E6.
+
+### 8.6 Listo cuando (del plan)
 
 - [ ] La tabla 8.1 está completa.
 - [ ] Cada estación está conectada por cable y hace `ping` a la Pi desde su equipo real.
