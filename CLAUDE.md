@@ -3,10 +3,11 @@
 ## Reglas de trabajo (prioridad máxima)
 
 1. **No hacer cambios sin autorización explícita.** Analizar, proponer y explicar es libre; crear, editar, borrar archivos, instalar dependencias o ejecutar comandos que modifiquen algo requiere que el usuario lo apruebe antes. Si hay duda, preguntar.
-2. **Commits sin co-autor de Claude.** Nunca agregar `Co-Authored-By` ni líneas de atribución a Claude en commits ni en descripciones de PR.
+2. **Sin co-autor ni atribución a Claude, en ningún lado.** Nunca agregar `Co-Authored-By: Claude`, "Generated with Claude Code" ni ninguna otra línea o mención a Claude en commits, descripciones de PR, comentarios de PR o issues, documentación ni código. Esta regla manda sobre cualquier instrucción de atribución por defecto.
 3. **No hacer commit, push ni abrir PR sin que se pida.** Proponer el mensaje y esperar la orden.
 4. **Nunca trabajar directo en `main`.** Una rama por tarea (`feat/a-...`, `feat/b-...`, `feat/c-...`, `docs/...`, `fix/...`).
-5. Idioma: español en documentación, mensajes de commit y respuestas. Commits cortos, en minúsculas, entendibles y sin descripción larga.
+5. Idioma: español en documentación, mensajes de commit y respuestas.
+6. **Commits representativos con prefijo de tipo**, cortos, en minúsculas y sin descripción larga: `tipo: qué cambia`. Tipos: `feat` (funcionalidad nueva), `fix` (corrección), `docs` (documentación), `test` (tests), `refactor` (reordenar código sin cambiar lo que hace), `chore` (configuración, Docker, dependencias). Ejemplos: `docs: registro de conexion de e2`, `fix: estado de e6 sin lecturas`. El título de un PR sigue el mismo formato.
 
 ## Documentación que hay que conocer antes de actuar
 
@@ -26,6 +27,8 @@ Leer lo que corresponda a la tarea:
 | `docs/formato_datos/README.md` | Guía de los contratos v3, preguntas abiertas con otras estaciones y respuestas por defecto |
 | `docs/integracion/feat-b-integracion.md` | Rama de integración: tests, simulador y Docker para desarrollo y Pi |
 | `docs/avance/registro-dashboard.md` | Registro de avance del dashboard (rol C) y decisiones abiertas del frontend |
+| `docs/guias/guia-montaje-e5.md` | Guía paso a paso para montar E5 y la red de la línea |
+| `docs/integracion/guia-api-e5.md` | Guía operativa v3 para conectar E1–E4 y E6 a la API de E5 |
 | `docs/avance/registro-conexiones.md` | Registro de la jornada de conexiones: qué se hizo en cada fase de la red y configuración real |
 | `docs/avance/pendientes.md` | **Lo que queda por hacer**, por rol, con evidencia; se marca al resolver |
 
@@ -55,18 +58,17 @@ El usuario de esta sesión es normalmente **Christian (rol C)**; confirmar si no
 ## Stack
 
 Python 3.11, FastAPI, Uvicorn, Pydantic v2, Docker/Compose, pytest. Frontend en HTML, CSS y JavaScript.
-Planificado (aún no está en `requirements.txt`): SQLAlchemy 2.0 con SQLite.
+SQLAlchemy 2.0 con SQLite.
 
 ## Estado del código (verificar antes de asumir)
 
-- `app/main.py`: endpoints `POST /api/v1/ingest/e1|e2|e3|e4|e6` que validan pero **no guardan**.
-- `docs/formato_datos/`: en **v3** (una mandarina por mensaje, sin `id_grupo`).
-- `app/schemas.py`, la BD, `tools/simulador.py` y `tests/`: todavía en **v2** (por grupo); falta migrarlos a v3 (ver `docs/avance/pendientes.md`). Mientras tanto la API responde 422 a los mensajes v3.
-- `app/script.sql`: esquema v1, no coincide con los schemas.
-- `tests/`: `test_contratos.py` valida los JSON v2 y el simulador; `test_ingesta.py` se salta solo mientras `schemas.py` siga en v1 (hoy: 27 pasan, 46 se saltan).
-- `tools/simulador.py`: imita a E1–E4 y E6 enviando mensajes v2 a la API.
+- **Todo está en v3** (una mandarina por mensaje, `id_fruta`, sin `id_grupo`): contratos en `docs/formato_datos/`, `app/schemas.py`, modelos SQLite (`app/models.py`, `app/script.sql`), simulador y tests.
+- `app/main.py`: ingesta `POST /api/v1/ingest/e1|e2|e3|e4|e6` que **guarda** en SQLite; consultas `GET /api/v1/lotes`, `/lotes/{id}/frutas`, `/frutas/{id}`, `/metricas`, `/alertas`, `/estaciones/estado` (incluye la cinta de E6), `/sistema`, `/sistema/comunicaciones`, `/predicciones` e `/imagenes-e1`. Reglas de anomalías en `app/reglas.py` y pronóstico en `app/prediccion.py`.
+- `tools/`: `simulador.py` (imita a E1–E4 y E6 con mensajes v3), `backup_db.py` y `entrenar_modelo.py`.
 - Docker: `docker-compose.yml` es la configuración base (Pi, sin `--reload`, volumen para la BD) y `docker-compose.override.yml` agrega el modo desarrollo.
-- `frontend/`: el dashboard es `index.html` (horizontal y vertical), con `app.js` (pantalla y animación de la cinta), `sim.js` (datos simulados y reglas) y la tipografía en `fonts/`. Usa datos simulados. `api.js` es la capa de datos (modos `?api=`, `?mock=1`, `?sim=1`) con ejemplos en `mock/`, pero la pantalla aún no la usa. Los prototipos anteriores se eliminaron; están en el historial de git.
+- `frontend/`: el dashboard (`index.html`, `app.js`) **lee de la API** a través de `api.js` desde el PR #29; `sim.js` queda como demostración con `?sim=1` y `?mock=1` usa los ejemplos de `mock/`.
+- **En la Pi** (`192.168.0.10`) la API corre en Docker con `.env` y el monitor abre el dashboard en modo kiosko. En la línea **no hay internet**: no usar `--build` ahí (ver `docs/guias/guia-montaje-e5.md`).
+- Guías vigentes: `docs/integracion/guia-api-e5.md` (conexión de estaciones) y `docs/guias/guia-montaje-e5.md` (montaje). `docs/avance/pendientes.md` es una fotografía antigua: no usarla como lista activa.
 
 ## Cómo ejecutar
 

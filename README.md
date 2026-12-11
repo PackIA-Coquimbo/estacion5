@@ -123,8 +123,10 @@ port-forwarding en el router. En la Pi, enlazar el puerto Docker solo a la
 interfaz LAN y limitarlo con el firewall a la subred de las estaciones. CORS
 solo se aplica a navegadores; no autentica clientes HTTP.
 
-En `.env`, `API_BIND_ADDRESS` debe ser `192.168.0.10` para que las otras
-estaciones accedan a la Pi; el valor de desarrollo de ejemplo es `127.0.0.1`.
+En `.env` de la Pi, `API_BIND_ADDRESS` debe ser `0.0.0.0` para que las otras
+estaciones accedan a la Pi (en `http://192.168.0.10:8000`); el valor de
+desarrollo de ejemplo es `127.0.0.1`. No usar `192.168.0.10`: si Docker arranca
+antes de que la Pi reciba esa IP, el contenedor no levanta tras un reinicio.
 `CORS_ORIGINS` se puede ajustar para los orígenes web autorizados.
 
 ## Ejecución
@@ -142,7 +144,7 @@ aplica `docker-compose.override.yml` para recarga en caliente.
 
 ### Raspberry Pi
 
-Editar `.env` y fijar `API_BIND_ADDRESS=192.168.0.10`, luego iniciar solo el
+Editar `.env` y fijar `API_BIND_ADDRESS=0.0.0.0`, luego iniciar solo el
 Compose base, sin recarga:
 
 ```bash

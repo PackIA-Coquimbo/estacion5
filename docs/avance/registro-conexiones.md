@@ -1,7 +1,7 @@
 # Registro de avance — Conexiones de la línea
 
-**Jornadas:** 18, 25 y 27 de noviembre y 2 de diciembre de 2026, en la universidad · **Plan que se sigue:** [`docs/plan/plan-conexiones.md`](../plan/plan-conexiones.md)
-**Última actualización:** 2026-12-04, preparación de la Fase 4 (hora de Chile)
+**Jornadas:** 18, 25 y 27 de noviembre y 2, 4 y 11 de diciembre de 2026, en la universidad · **Plan que se sigue:** [`docs/plan/plan-conexiones.md`](../plan/plan-conexiones.md)
+**Última actualización:** 2026-12-11, E2 conectada y probada de punta a punta (hora de Chile)
 
 > Registro de lo que se hizo en cada fase del plan de conexiones, lo que salió distinto a lo planeado y lo que falta. **Sin contraseñas.** Las claves se guardan en el grupo del equipo.
 
@@ -16,7 +16,8 @@
 
 - ✅ **Fase 1 (router): lista, rehecha el 25 de noviembre.** Se olvidó la clave de administrador y hubo que volver a fábrica y configurarlo de nuevo (sección 3). Quedan por confirmar algunos ajustes (sección 6).
 - ✅ **Fase 2 (Pi + API): lista el 2 de diciembre.** Con una microSD nueva, la Pi arrancó con la IP fija `192.168.0.10`, se instalaron Docker y la API, y la API responde desde un notebook en `http://192.168.0.10:8000/docs` y vuelve sola después de reiniciar la Pi. (El 27 de noviembre la microSD anterior quedó dañada; ver sección 4.)
-- ⏳ **Fase 4 (estaciones reales): en preparación.** Lo que hay que averiguar y conseguir está en la sección 8.
+- ⏳ **Fase 4 (estaciones reales): en curso.** E2 conectada y probada de punta a punta el 11/12 (sección 8.6). Lo que falta está en la sección 8.
+- ⚠️ **La API no volvía sola tras reiniciar la Pi** con `API_BIND_ADDRESS=192.168.0.10`. Corregido el 11/12 con `0.0.0.0` (sección 8.6); falta repetir la prueba de reinicio.
 - Fases 3 y 5 a 7: ver el plan.
 
 ## 2. Jornada 1 (18 de noviembre) — Router
@@ -125,6 +126,7 @@ En esa jornada no se avanzó con la Pi: no había lector de microSD y había un 
 | Confirmar que la **clave de administrador nueva** está en el grupo del equipo. | Alta |
 | Revisar en el router: reinicio programado desactivado y Hide SSID desactivado. | Media |
 | **Fase 4:** completar la tabla de la sección 8.1 con cada estación y resolver lo de la sección 8.4. | Alta |
+| Repetir la prueba de reinicio de la Pi (`sudo reboot`) con `API_BIND_ADDRESS=0.0.0.0` y confirmar que la API vuelve sola. | Alta |
 | ~~Corregir el plan (pasos 4.2, 4.4 y Fase 5) para solo cable~~ | ✅ Actualizado el 2026-12-04 |
 | Anotar la versión del firmware del router. | Baja |
 | Probar un notebook en `PackIA-Linea` (2,4 GHz). | Baja |
@@ -143,7 +145,7 @@ En esa jornada no se avanzó con la Pi: no había lector de microSD y había un 
 | Versión del firmware del router | Sin anotar |
 | Equipo | Raspberry Pi 5 de **4 GB** de RAM (bootloader 2025-05-08), fuente oficial USB-PD de 5 A |
 | Sistema de la Pi | Raspberry Pi OS (64-bit) en una microSD nueva, grabado el 2026-12-02 (la anterior quedó dañada el 27/11) |
-| API en la Pi | `~/estacion5-backend`, Docker Compose con `.env` (`API_BIND_ADDRESS=192.168.0.10`, `API_PORT=8000`); responde en `http://192.168.0.10:8000` |
+| API en la Pi | `~/estacion5-backend`, Docker Compose con `.env` (`API_BIND_ADDRESS=0.0.0.0` desde el 11/12, `API_PORT=8000`); responde en `http://192.168.0.10:8000` |
 | Hostname de la Pi | `e5-pi` |
 | Usuario de la Pi | `packia` |
 | MAC de la Pi (cable) | `2C:CF:67:24:38:7B` |
@@ -160,7 +162,7 @@ Lo que se necesita para hacer la Fase 4 del plan ([sección 6 del plan](../plan/
 | Estación | Equipo que envía los datos | ¿Puerto de red (RJ45)? | Distancia al router (por el recorrido del cable) | Puerto asignado | MAC | IP reservada | `ping` a la Pi | `POST` con `201` |
 |---|---|---|---|---|---|---|---|---|
 | E1 | Notebook | Sí | ⏳ | Switch | — | `192.168.0.11` | ⏳ | ⏳ |
-| E2 | Raspberry Pi | Sí | ⏳ | Router LAN 2 | `88:A2:9E:43:81:37` | `192.168.0.12` ✅ | ⏳ | ✅ (2026-12-04, desde la Raspberry de E2) |
+| E2 | Raspberry Pi (`pi-master`, usuario `icci`) | Sí | ⏳ | Router LAN 2 | `88:A2:9E:43:81:37` | `192.168.0.12` ✅ | ✅ (2026-12-11, en ambos sentidos) | ✅ (2026-12-04 y 2026-12-11, también con su programa real) |
 | E3 | Raspberry Pi | Sí | ⏳ | Router LAN 3 | Reservada en el router ⏳ anotar | `192.168.0.13` ✅ | ⏳ | ✅ (2026-12-04, desde la Raspberry de E3) |
 | E4 | Arduino por USB a un notebook puente ([detalle](../integracion/puente-e4-notebook.md)) | Sí, con adaptador USB a LAN | ⏳ | Switch | `9C:69:D3:9A:09:6C` (adaptador USB a LAN, "Ethernet 2") | `192.168.0.14` ✅ | ⏳ | ✅ (2026-12-04, desde el notebook de E4) |
 | E6 | Arduino | No (Arduino UNO sin red) | ⏳ | Switch | ⏳ | `192.168.0.16` | ⏳ | ⏳ |
@@ -214,7 +216,21 @@ Las reglas de la Fase 5 del plan aplican igual: el cable del router va a un puer
 - **Actualización de la API a `f56dc9a`** (PR 29, dashboard integrado): con el cable desconectado y la Pi en un Wi-Fi con internet, `git pull` y `docker compose -f docker-compose.yml build`; luego Wi-Fi apagado, cable puesto y `docker compose -f docker-compose.yml up -d`. El `up` va con el cable puesto porque la API escucha en `192.168.0.10`.
 - **Pendientes:** confirmar la hora de la Pi (sin internet no sincroniza el reloj y `docker logs --since` puede fallar; solución de fondo: pila para el RTC); decidir si se limpia la base antes del ensayo general; conectar E1 y definir E6.
 
-### 8.6 Listo cuando (del plan)
+### 8.6 Avance del 2026-12-11 — E2
+
+- **E2 conectada por cable:** desde E5, `ping` a `192.168.0.12` responde con la MAC `88:a2:9e:43:81:37`; desde E2, `ping` a `192.168.0.10` en 0,2 ms.
+- **Acceso a E2 desde E5:** por SSH con llave, sin contraseña (`ssh icci@192.168.0.12`), con permiso del equipo de E2. Se agregó la llave pública de E5 (`e5-pi->e2`) a `~/.ssh/authorized_keys` de `icci`. Para quitar el acceso, borrar esa línea en E2.
+- **API caída después de un reinicio de la Pi (12:34):** el contenedor quedó en `Exited (255)` con `failed to bind host port 192.168.0.10:8000/tcp: cannot assign requested address`. Docker arrancó antes de que el router le entregara la IP a la Pi y no reintenta ese error, aunque el servicio tiene `restart: unless-stopped`. La prueba del 2/12 salió bien por casualidad del orden de arranque; probablemente es también la causa de la caída del 4/12.
+- **Corrección:** en el `.env` de la Pi, `API_BIND_ADDRESS=0.0.0.0` (antes `192.168.0.10`) y `docker compose -f docker-compose.yml up -d`. La API queda en `0.0.0.0:8000` y las estaciones siguen usando `http://192.168.0.10:8000`. ⏳ Falta repetir la prueba de reinicio.
+- **Prueba simple desde E2:** `POST /api/v1/ingest/e2` con un mensaje v3 → `201` (`lectura_id` 1305), visto en el log de E5 desde `192.168.0.12`.
+- **Prueba con el programa real de E2:** E2 corre el servicio `estacion2.service` (`src/station_listener.py`), que arranca solo, tiene `E5_API_URL=http://192.168.0.10:8000` y reintenta si E5 está caída. Se dejaron fotos de prueba de E2 en su bandeja `/dev/shm/estacion2_inbox/` con un manifiesto (`id_lote` `PRUEBA-E2`, `id_fruta` `E2-IMG-0001` y `E2-IMG-0002`), como lo haría E1. E2 las calificó (`mal_estado`, 100 %, 117–180 ms), envió `calidad_visual: "baja"` a E5 con `201` y E5 las muestra en `/api/v1/frutas/{id}`. En el monitor, E2 se vio conectada.
+- **"Conectada" en el dashboard** significa que la estación envió un mensaje en los últimos 30 s (`SEGUNDOS_SIN_SENAL`), no que tenga cable. Sin mandarinas pasando, E2 aparece `sin_senal` aunque la red esté bien.
+- ⚠️ **El programa de E2 mueve su servo con cada análisis**, también en las pruebas (45° descarte y vuelta a 0°). Antes de probar con fotos, revisar que la zona del servo esté despejada y avisar al equipo de E2.
+- **Para coordinar entre E1 y E2:** cómo entrega E1 las fotos en la bandeja de E2 (hoy se pusieron a mano) y cuántas por mandarina: el programa de E2 espera 3 (`expected_photos: 3`, marca `complete: false` con 2) y su guía `PRODUCCION-RASPBERRY.md` dice 2.
+- **Datos de prueba en la base:** lote `PRUEBA-E2` con `E2-0001`, `E2-0002`, `E2-IMG-0001` y `E2-IMG-0002`.
+- **E3:** la API tiene una lectura de E3 del 9/12 (`E3-0008`) que no está anotada en este registro.
+
+### 8.7 Listo cuando (del plan)
 
 - [ ] La tabla 8.1 está completa.
 - [ ] Cada estación está conectada por cable y hace `ping` a la Pi desde su equipo real.

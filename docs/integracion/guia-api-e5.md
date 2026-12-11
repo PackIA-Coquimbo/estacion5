@@ -71,7 +71,7 @@ En la Pi, asignar/reservar `192.168.0.10` en el router y comprobarla con
 
 ```bash
 cp .env.example .env
-# Configurar API_BIND_ADDRESS=192.168.0.10 en .env
+# Configurar API_BIND_ADDRESS=0.0.0.0 en .env (las estaciones usan http://192.168.0.10:8000)
 docker compose -f docker-compose.yml up -d --build
 docker compose -f docker-compose.yml ps
 ```
