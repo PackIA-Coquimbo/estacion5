@@ -5,6 +5,7 @@
   "datos": {
     "estado_cinta": "normal",
     "falla_mecanica_detectada": false,
-    "id_fruta_en_cinta": "M-0001"
+    "id_fruta_en_cinta": "M-0001",
+    "lectura_ldr": 620
   }
 }

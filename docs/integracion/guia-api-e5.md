@@ -178,10 +178,16 @@ mandarina `M-0001` del lote `LOTE-2026-11-A`.
   "datos": {
     "estado_cinta": "normal",
     "falla_mecanica_detectada": false,
-    "id_fruta_en_cinta": "M-0001"
+    "id_fruta_en_cinta": "M-0001",
+    "lectura_ldr": 620
   }
 }
 ```
+
+`lectura_ldr` es opcional; si se incluye, E5 valida un entero entre 0 y 1023.
+El lector USB de E6 lo toma del mensaje serie del Arduino y el dashboard muestra
+la última lectura recibida. Los emisores antiguos que no envían este campo
+siguen siendo compatibles.
 
 El `timestamp` debe ser ISO 8601 con zona horaria. E3 informa `tamano`; E5
 almacena el resultado y **no** vuelve a calcularlo. Los rangos 60/70 mm son la

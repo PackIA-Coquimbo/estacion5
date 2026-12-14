@@ -145,6 +145,7 @@ button{font:inherit;color:inherit}
 .live-mode .gnow .fruit{display:none}
 .belt-state{display:flex;align-items:center;gap:.7rem;padding:.55rem 1.1rem .55rem .8rem;border-radius:999px;background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok);font-weight:700;font-size:1.35rem;font-stretch:var(--narrow)}
 .belt-state.stop{background:var(--bad);color:#fff}
+.belt-state.unknown{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
 .belt-state i{width:.9rem;height:.9rem;border-radius:50%;background:currentColor}
 .beacon{display:flex;align-items:center;gap:.6rem;font-size:1.05rem;color:var(--muted)}
 .beacon .lamp{width:1.5rem;height:1.5rem;border-radius:50% 50% 30% 30%;background:var(--off);box-shadow:inset 0 -4px 0 rgba(0,0,0,.12)}
@@ -205,6 +206,9 @@ button{font:inherit;color:inherit}
 .health div{display:flex;justify-content:space-between;gap:.6rem;border-top:1px solid var(--rule);padding-top:.4rem}
 .health span{color:var(--muted)}
 .health b{font-stretch:var(--narrow);font-size:1.15rem;display:inline-flex;align-items:center;gap:.4rem}
+.api-status{max-width:22rem;color:var(--muted);font-size:.9rem}
+.api-status[data-state=error]{color:var(--bad);font-weight:700}
+.api-status[data-state=mock]{color:var(--warn)}
 
 /* Indicadores */
 .kpi{box-shadow:0 1px 0 var(--rule);background:var(--panel);border-radius:var(--r);padding:.9rem 1.1rem;display:flex;flex-direction:column;gap:.5rem;min-width:0}

@@ -85,18 +85,26 @@ def ahora_iso() -> str:
     )
 
 
-def construir_mensaje(id_lote: str, estado: str, timestamp: str) -> dict:
+def construir_mensaje(
+    id_lote: str,
+    estado: str,
+    timestamp: str,
+    lectura_ldr: int | None = None,
+) -> dict:
     estado_cinta, falla = MAPA_ESTADOS[estado]
+    datos = {
+        "estado_cinta": estado_cinta,
+        "falla_mecanica_detectada": falla,
+        # La cinta no identifica la mandarina (un solo sensor de luz)
+        "id_fruta_en_cinta": None,
+    }
+    if lectura_ldr is not None:
+        datos["lectura_ldr"] = lectura_ldr
     return {
         "id_lote": id_lote,
         "estacion": "E6",
         "timestamp": timestamp,
-        "datos": {
-            "estado_cinta": estado_cinta,
-            "falla_mecanica_detectada": falla,
-            # La cinta no identifica la mandarina (un solo sensor de luz)
-            "id_fruta_en_cinta": None,
-        },
+        "datos": datos,
     }
 
 
@@ -105,6 +113,7 @@ class Informador:
 
     def __init__(self) -> None:
         self.estado: str | None = None  # último estado leído del Arduino
+        self.lectura_ldr: int | None = None
         self.ultima_linea: float | None = None
         self.enviado: tuple[str, bool] | None = None  # último estado confirmado por E5
         self.ultimo_envio_ok: float | None = None
@@ -112,6 +121,7 @@ class Informador:
 
     def registrar(self, lectura: LecturaE6, ahora: float) -> None:
         self.estado = lectura.estado
+        self.lectura_ldr = lectura.ldr
         self.ultima_linea = ahora
 
     def arduino_activo(self, ahora: float) -> bool:
@@ -267,7 +277,14 @@ def procesar(
 
         if informador.debe_enviar(ahora):
             estado = informador.estado
-            mensaje = construir_mensaje(cliente.id_lote(ahora), estado, ahora_iso())
+            if estado is None:
+                continue
+            mensaje = construir_mensaje(
+                cliente.id_lote(ahora),
+                estado,
+                ahora_iso(),
+                lectura_ldr=informador.lectura_ldr,
+            )
             ok = cliente.enviar(mensaje)
             if ok and informador.enviado != MAPA_ESTADOS[estado]:
                 registrar(f"E5: cinta {mensaje['datos']['estado_cinta']}")

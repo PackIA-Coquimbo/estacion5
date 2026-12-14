@@ -915,6 +915,11 @@ def obtener_estado_estaciones(session: Session = Depends(get_db)):
             entrada["falla_mecanica_detectada"] = (
                 evento_cinta.falla_mecanica if evento_cinta is not None else None
             )
+            entrada["lectura_ldr"] = (
+                lectura.payload.get("datos", {}).get("lectura_ldr")
+                if lectura is not None
+                else None
+            )
             if evento_cinta is not None and (
                 evento_cinta.falla_mecanica
                 or evento_cinta.estado_cinta == "falla_mecanica"

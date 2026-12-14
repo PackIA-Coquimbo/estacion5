@@ -74,6 +74,31 @@ def test_mensaje_cumple_contrato_v3(estado, estado_cinta, falla):
     assert payload.datos.estado_cinta == estado_cinta
     assert payload.datos.falla_mecanica_detectada is falla
     assert payload.datos.id_fruta_en_cinta is None
+    assert payload.datos.lectura_ldr is None
+
+
+@pytest.mark.parametrize("lectura_ldr", [0, 620, 1023])
+def test_lectura_ldr_opcional_y_en_rango(lectura_ldr):
+    mensaje = construir_mensaje(
+        "LOTE-PRUEBA",
+        "AVANZANDO",
+        "2026-12-11T18:00:00Z",
+        lectura_ldr=lectura_ldr,
+    )
+    payload = E6Payload.model_validate(mensaje)
+    assert payload.datos.lectura_ldr == lectura_ldr
+
+
+@pytest.mark.parametrize("lectura_ldr", [-1, 1024, True])
+def test_lectura_ldr_rechaza_valores_invalidos(lectura_ldr):
+    mensaje = construir_mensaje(
+        "LOTE-PRUEBA",
+        "AVANZANDO",
+        "2026-12-11T18:00:00Z",
+        lectura_ldr=lectura_ldr,
+    )
+    with pytest.raises(ValueError):
+        E6Payload.model_validate(mensaje)
 
 
 def test_envia_al_cambiar_y_luego_cada_heartbeat():
@@ -140,13 +165,24 @@ def test_procesar_una_secuencia_real():
         ("falla_mecanica", True),
         ("normal", False),
     ]
+    assert [m["datos"]["lectura_ldr"] for m in cliente.mensajes] == [
+        40,
+        620,
+        170,
+        615,
+    ]
     assert all(m["id_lote"] == "LOTE-PRUEBA" for m in cliente.mensajes)
 
 
 def test_mensaje_del_lector_aceptado_por_la_api(client):
     respuesta = client.post(
         "/api/v1/ingest/e6",
-        json=construir_mensaje("LOTE-PRUEBA", "ALARMA", "2026-12-11T18:00:00Z"),
+        json=construir_mensaje(
+            "LOTE-PRUEBA",
+            "ALARMA",
+            "2026-12-11T18:00:00Z",
+            lectura_ldr=170,
+        ),
     )
     assert respuesta.status_code == 201
 
@@ -154,10 +190,23 @@ def test_mensaje_del_lector_aceptado_por_la_api(client):
     e6 = next(e for e in estado["estaciones"] if e["estacion"] == "E6")
     assert e6["estado_cinta"] == "falla_mecanica"
     assert e6["falla_mecanica_detectada"] is True
+    assert e6["lectura_ldr"] == 170
     assert e6["estado"] == "falla"
 
     alertas = client.get("/api/v1/alertas").json()["alertas"]
     assert any(a["estacion"] == "E6" for a in alertas)
+
+
+def test_ingesta_e6_legacy_sin_lectura_ldr_sigue_compatible(client):
+    respuesta = client.post(
+        "/api/v1/ingest/e6",
+        json=construir_mensaje("LOTE-PRUEBA", "AVANZANDO", "2026-12-11T18:00:00Z"),
+    )
+    assert respuesta.status_code == 201
+
+    estado = client.get("/api/v1/estaciones/estado").json()
+    e6 = next(e for e in estado["estaciones"] if e["estacion"] == "E6")
+    assert e6["lectura_ldr"] is None
 
 
 @pytest.mark.skipif(os.name != "posix", reason="pty y termios solo existen en Linux/macOS")

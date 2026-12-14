@@ -60,7 +60,8 @@ Mensajes inválidos reciben `422`; un `id_fruta` asociado a otro lote recibe
 
 Todos los mensajes requieren `id_lote`, `timestamp` ISO 8601 con zona horaria y
 `estacion` correspondiente a la ruta. E1–E4 incluyen `id_fruta` y un objeto
-`datos`; E6 informa `estado_cinta` y opcionalmente `id_fruta_en_cinta`.
+`datos`; E6 informa `estado_cinta`, opcionalmente `id_fruta_en_cinta` y la
+lectura cruda `lectura_ldr` (0–1023) cuando la envía el lector USB.
 
 Ejemplo E3:
 
@@ -164,6 +165,21 @@ py -3.11 -m venv .venv
 pip install -r requirements.txt
 uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
+
+### Dashboard
+
+Abre `http://localhost:8000/`. Por defecto, la pantalla consulta la API real
+cada 5 segundos y muestra el lote más reciente, con una mandarina por registro.
+Puedes cambiar el origen o seleccionar un lote:
+
+- `http://localhost:8000/?api=http://192.168.0.10:8000` para otra instancia.
+- `http://localhost:8000/?lote=LOTE-2026-11-A` para fijar el lote.
+- `http://localhost:8000/?mock=1` para usar los ejemplos estáticos de desarrollo.
+- `http://localhost:8000/?sim=1` para volver a la simulación local como plan B.
+
+Los errores de conexión se muestran en la cabecera; los datos del sistema se
+consultan en `/api/v1/sistema` y las tarjetas de estación se actualizan con las
+lecturas v3.
 
 ## Pruebas y simulador
 

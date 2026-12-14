@@ -3,8 +3,8 @@
 El Arduino de la Estación 6 (cinta) se conecta **por USB a la Raspberry Pi de
 E5**. El programa `tools/lector_e6.py` corre en la Pi, lee lo que informa el
 Arduino y lo envía a la API como mensajes v3 de E6
-([`docs/formato_datos/E6.json`](../formato_datos/E6.json)). El dashboard no
-cambia: ya muestra la cinta con esos mensajes.
+([`docs/formato_datos/E6.json`](../formato_datos/E6.json)). El dashboard
+mantiene el flujo existente y ahora muestra también la última lectura del LDR.
 
 **Solo lee.** E5 no controla la cinta: el Arduino sigue funcionando igual,
 con o sin el lector.
@@ -28,14 +28,17 @@ E6;<ESTADO>;<lectura del LDR 0-1023>
 
 | Estado del Arduino | Qué pasa en la cinta | Se envía a E5 | El dashboard muestra |
 |---|---|---|---|
-| `ESPERANDO_LUZ` | Encendida, sin haz de luz | `detenida` | Cinta detenida |
-| `AVANZANDO` | El LDR recibe luz, avanza | `normal` | Cinta en marcha |
-| `PARADA` | Una fruta cortó el haz: pausa de 5 s | `normal` | Cinta en marcha |
-| `REANUDANDO` | Reanuda y espera la luz 1 s | `normal` | Cinta en marcha |
-| `ALARMA` | La luz no volvió: motor parado y pitidos | `falla_mecanica`, falla `true` | Falla mecánica y alerta |
+| `ESPERANDO_LUZ` | Encendida, sin haz de luz | `detenida` | Cinta detenida y última lectura LDR |
+| `AVANZANDO` | El LDR recibe luz, avanza | `normal` | Cinta en marcha y última lectura LDR |
+| `PARADA` | Una fruta cortó el haz: pausa de 5 s | `normal` | Cinta en marcha y última lectura LDR |
+| `REANUDANDO` | Reanuda y espera la luz 1 s | `normal` | Cinta en marcha y última lectura LDR |
+| `ALARMA` | La luz no volvió: motor parado y pitidos | `falla_mecanica`, falla `true` | Falla mecánica, lectura LDR y alerta |
 
 `PARADA` se informa como `normal` porque es la pausa de trabajo de cada fruta:
 si no, el dashboard mostraría "Cinta detenida" con cada mandarina.
+El contrato conserva `lectura_ldr` (0–1023) junto al estado. El lector la envía
+al cambiar el estado visible y en el heartbeat de 10 s; mensajes E6 antiguos
+sin este campo siguen siendo válidos y el panel muestra "Sin dato".
 
 **Cuándo envía:** de inmediato al cambiar lo que ve el dashboard, y cada 10 s
 como *heartbeat*. Si el Arduino deja de escribir por más de 5 s, el lector deja

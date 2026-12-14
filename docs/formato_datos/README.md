@@ -103,6 +103,7 @@ Rangos propuestos para mandarina (por confirmar con E3): **pequeño** bajo 60 mm
 | `estado_cinta` | texto | `normal`, `detenida`, `falla_mecanica` |
 | `falla_mecanica_detectada` | booleano | `true` / `false` |
 | `id_fruta_en_cinta` | texto | opcional |
+| `lectura_ldr` | entero | opcional; lectura cruda entre 0 y 1023 |
 
 ## Preguntas abiertas con las otras estaciones
 
