@@ -227,3 +227,138 @@ def test_lee_lineas_de_un_puerto_serie_simulado():
     finally:
         os.close(maestro)
         os.close(esclavo)
+
+
+# ---------- latido HB v1 (canal de diagnóstico) ----------
+
+from tools.lector_e6 import INTERVALO_DIAGNOSTICO, Salud, interpretar_heartbeat  # noqa: E402
+
+HB_EJEMPLO = "HB;E6;1;42;42;AVANZANDO;1;200;0;620;310;237;1;3;0;12;5012;1480;OK\r\n"
+
+
+def hb_linea(seq, uptime=None, estado="AVANZANDO", salud="OK"):
+    uptime = seq if uptime is None else uptime
+    return f"HB;E6;1;{seq};{uptime};{estado};1;200;0;620;310;237;1;3;0;12;5012;1480;{salud}"
+
+
+class ClienteConDiagnostico(ClienteFalso):
+    def __init__(self, ok=True):
+        super().__init__(ok)
+        self.diagnosticos = []
+
+    def enviar_diagnostico(self, mensaje):
+        self.diagnosticos.append(mensaje)
+        return self.ok
+
+
+def test_interpretar_heartbeat_del_readme_de_e6():
+    latido = interpretar_heartbeat(HB_EJEMPLO)
+    assert latido == {
+        "version": 1, "seq": 42, "uptime_s": 42, "estado": "AVANZANDO",
+        "motor": True, "pwm": 200, "buzzer": False, "ldr": 620, "ambiente": 310,
+        "margen": 237, "haz": True, "frutas": 3, "alarmas": 0, "t_estado_s": 12,
+        "vcc_mv": 5012, "ram_libre": 1480, "salud": "OK",
+    }
+
+
+@pytest.mark.parametrize(
+    "linea",
+    [
+        "HB;E6;1;42;42;AVANZANDO;1;200;0;620;310;237;1;3;0;12;5012;1480",  # cortada
+        "HB;E6;2;42;42;AVANZANDO;1;200;0;620;310;237;1;3;0;12;5012;1480;OK",  # otra versión
+        "HB;E4;1;42;42;AVANZANDO;1;200;0;620;310;237;1;3;0;12;5012;1480;OK",
+        "HB;E6;1;42;42;VOLANDO;1;200;0;620;310;237;1;3;0;12;5012;1480;OK",
+        "HB;E6;1;42;42;AVANZANDO;2;200;0;620;310;237;1;3;0;12;5012;1480;OK",
+        "HB;E6;1;x;42;AVANZANDO;1;200;0;620;310;237;1;3;0;12;5012;1480;OK",
+        "HB;E6;1;42;42;AVANZANDO;1;200;0;620;310;237;1;3;0;12;5012;1480;BIEN",
+        "E6;AVANZANDO;620",
+    ],
+)
+def test_interpretar_heartbeat_descarta_lineas_invalidas(linea):
+    assert interpretar_heartbeat(linea) is None
+
+
+def test_latido_cumple_el_contrato_de_la_api():
+    from app.schemas import DiagnosticoE6
+
+    salud = Salud()
+    salud.registrar(interpretar_heartbeat(HB_EJEMPLO), 0.0)
+    DiagnosticoE6.model_validate(salud.mensaje(0.0))
+    DiagnosticoE6.model_validate(salud.mensaje(10.0))  # sin latido: hb null
+
+
+def test_salud_detecta_reinicio_y_latidos_perdidos():
+    salud = Salud()
+    salud.registrar(interpretar_heartbeat(hb_linea(10)), 0.0)
+    salud.registrar(interpretar_heartbeat(hb_linea(13)), 1.0)
+    assert salud.latidos_perdidos == 2
+    aviso = salud.registrar(interpretar_heartbeat(hb_linea(1)), 2.0)
+    assert salud.reinicios == 1 and "reinició" in aviso
+
+
+def test_salud_sin_latido_por_3_segundos():
+    salud = Salud()
+    assert salud.enlace(0.0) == "sin_heartbeat"
+    salud.registrar(interpretar_heartbeat(hb_linea(1)), 0.0)
+    assert salud.enlace(3.0) == "ok"
+    assert salud.enlace(3.1) == "sin_heartbeat"
+    salud.puerto("puerto_no_encontrado")
+    assert salud.mensaje(3.1)["enlace"] == "puerto_no_encontrado"
+
+
+def test_salud_espera_el_primer_latido_al_partir():
+    salud = Salud()
+    assert not salud.debe_enviar(0.0)
+    assert not salud.debe_enviar(SIN_DATOS)
+    assert salud.debe_enviar(SIN_DATOS + 0.5)
+    assert salud.mensaje(SIN_DATOS + 0.5)["enlace"] == "sin_heartbeat"
+
+
+def test_salud_envia_cada_latido_y_cada_segundo_sin_latido():
+    salud = Salud()
+    salud.registrar(interpretar_heartbeat(hb_linea(1)), 0.0)
+    assert salud.debe_enviar(0.0)
+    salud.resultado_envio(True, 0.0)
+    assert not salud.debe_enviar(0.5)  # sin latido nuevo
+    assert not salud.debe_enviar(3.0)
+    assert salud.debe_enviar(3.5)  # enlace caído: informa
+    salud.resultado_envio(True, 3.5)
+    assert not salud.debe_enviar(3.5 + INTERVALO_DIAGNOSTICO / 2)
+    assert salud.debe_enviar(3.5 + INTERVALO_DIAGNOSTICO)
+
+
+def test_salud_reintenta_con_pausa_si_la_api_falla():
+    salud = Salud()
+    salud.registrar(interpretar_heartbeat(hb_linea(1)), 0.0)
+    salud.resultado_envio(False, 0.0)
+    salud.registrar(interpretar_heartbeat(hb_linea(2)), 1.0)
+    assert not salud.debe_enviar(1.0)
+    assert salud.debe_enviar(REINTENTO_ENVIO)
+
+
+def test_procesar_lineas_mezcladas_del_firmware_d5c8142():
+    lineas = [
+        "Listo. Esperando luz fuerte.\r\n",
+        "E6;ESPERANDO_LUZ;40\r\n",
+        hb_linea(1, estado="ESPERANDO_LUZ") + "\r\n",
+        "E6;AVANZANDO;620\r\n",
+        hb_linea(2) + "\r\n",
+        None,
+        None,
+    ]
+    cliente = ClienteConDiagnostico()
+    procesar(iter(lineas), Informador(), cliente, reloj_de([0, 1, 1, 2, 2, 6, 7]), salud=Salud())
+
+    assert [m["datos"]["estado_cinta"] for m in cliente.mensajes] == ["detenida", "normal"]
+    assert [d["enlace"] for d in cliente.diagnosticos] == ["ok", "ok", "sin_heartbeat", "sin_heartbeat"]
+    assert [d["hb"]["seq"] for d in cliente.diagnosticos[:2]] == [1, 2]
+
+
+def test_diagnostico_del_lector_aceptado_por_la_api(client):
+    salud = Salud()
+    salud.registrar(interpretar_heartbeat(HB_EJEMPLO), 0.0)
+    respuesta = client.post("/api/v1/diagnostico/e6", json=salud.mensaje(0.0))
+    assert respuesta.status_code == 201
+    respuesta = client.post("/api/v1/diagnostico/e6", json=salud.mensaje(10.0))
+    assert respuesta.status_code == 201
+    assert respuesta.json()["eventos"] == ["desconexion"]
