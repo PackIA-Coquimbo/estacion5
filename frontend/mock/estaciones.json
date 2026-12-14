@@ -37,7 +37,12 @@
       "id_fruta": "M-0146",
       "severidad_ultima": null,
       "estado_cinta": "normal",
-      "falla_mecanica_detectada": false
+      "falla_mecanica_detectada": false,
+      "lectura_ldr": 620,
+      "arduino": {
+        "conexion": "conectado",
+        "salud": "OK"
+      }
     }
   ]
 }

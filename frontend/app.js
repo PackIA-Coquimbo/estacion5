@@ -672,8 +672,12 @@ function renderLiveCards(){
     signal.estado==="falla"||belt&&belt.falla_mecanica_detectada?"falla":"ok";
   const beltText=belt&&belt.estado_cinta?t(belt.estado_cinta):"Sin lectura";
   const ldrText=belt&&belt.lectura_ldr!=null?`${num(belt.lectura_ldr)} / 1023`:"Sin dato";
+  // Salud del Arduino según su latido (detalle en Sistema y diagnóstico)
+  const arduino=belt&&belt.arduino;
+  const arduinoText=!arduino||arduino.conexion==="sin_datos"?"Sin latido":
+    arduino.conexion!=="conectado"?"Sin conexión":{OK:"Salud OK",ALERTA:"En alerta",FALLA:"En falla"}[arduino.salud]||arduino.salud;
   const body=belt
-    ?`<div class="kv"><span>Estado</span><b>${esc(beltText)}</b><span>Sensor LDR</span><b>${ldrText}</b><span>Falla mecánica</span><b>${belt.falla_mecanica_detectada?"Sí":"No"}</b><span>Mandarina</span><b>${esc(belt.id_fruta||"No identificada")}</b></div>`
+    ?`<div class="kv"><span>Estado</span><b>${esc(beltText)}</b><span>Sensor LDR</span><b>${ldrText}</b><span>Falla mecánica</span><b>${belt.falla_mecanica_detectada?"Sí":"No"}</b><span>Mandarina</span><b>${esc(belt.id_fruta||"No identificada")}</b><span>Arduino</span><b><a href="#sistema">${esc(arduinoText)}</a></b></div>`
     :"<div class=\"kv\"><span>Estado</span><b>Esperando el primer heartbeat</b></div>";
   const foot=signal&&signal.ultima_lectura
     ?`Último heartbeat · ${ago(now-dateMs(signal.ultima_lectura))}`

@@ -1,0 +1,51 @@
+{
+  "estacion": "E6",
+  "ahora": "2026-11-25T10:16:55Z",
+  "conexion": "conectado",
+  "salud": "OK",
+  "recibido_en": "2026-11-25T10:16:54.6Z",
+  "ultimo_latido_en": "2026-11-25T10:16:54.6Z",
+  "segundos_desde_latido": 0.4,
+  "umbral_sin_latido_s": 3,
+  "latidos_perdidos": 0,
+  "reinicios": 0,
+  "hb": {
+    "version": 1,
+    "seq": 3542,
+    "uptime_s": 3542,
+    "estado": "AVANZANDO",
+    "motor": true,
+    "pwm": 200,
+    "buzzer": false,
+    "ldr": 620,
+    "ambiente": 310,
+    "margen": 237,
+    "haz": true,
+    "frutas": 146,
+    "alarmas": 1,
+    "t_estado_s": 4,
+    "vcc_mv": 5012,
+    "ram_libre": 1480,
+    "salud": "OK"
+  },
+  "eventos": [
+    {
+      "tipo": "salud",
+      "nivel": "info",
+      "mensaje": "Salud de E6 normal",
+      "creado_en": "2026-11-25T10:02:11Z"
+    },
+    {
+      "tipo": "salud",
+      "nivel": "falla",
+      "mensaje": "Salud de E6 en FALLA: haz bloqueado, motor detenido y buzzer activo",
+      "creado_en": "2026-11-25T10:01:40Z"
+    },
+    {
+      "tipo": "reconexion",
+      "nivel": "info",
+      "mensaje": "El Arduino de E6 volvió a enviar latidos",
+      "creado_en": "2026-11-25T09:18:02Z"
+    }
+  ]
+}
