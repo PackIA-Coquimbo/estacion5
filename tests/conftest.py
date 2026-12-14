@@ -115,3 +115,13 @@ def client(engine_prueba, db, monkeypatch):
             yield cliente
     finally:
         main.app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def diagnostico_e6_limpio():
+    """El diagnóstico de E6 vive en memoria del proceso: cada test parte de cero."""
+    from app.diagnostico import MONITOR_E6
+
+    MONITOR_E6.reiniciar()
+    yield
+    MONITOR_E6.reiniciar()

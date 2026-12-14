@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 
 class PayloadModel(BaseModel):
@@ -77,3 +77,51 @@ class E6Payload(IngestaBase):
 
 class ReinicioRequest(PayloadModel):
     confirmacion: str = Field(..., min_length=1, max_length=50)
+
+
+class HeartbeatE6(PayloadModel):
+    """Latido HB v1 del Arduino de E6 (repo estacion6, commit d5c8142).
+
+    El Arduino lo escribe por USB cada 1 s; tools/lector_e6.py lo convierte a
+    este formato. Los rangos son los que puede producir el Arduino UNO.
+    """
+
+    version: Literal[1]
+    seq: int = Field(..., ge=1, strict=True)
+    uptime_s: int = Field(..., ge=0, strict=True)
+    estado: Literal["ESPERANDO_LUZ", "AVANZANDO", "PARADA", "REANUDANDO", "ALARMA"]
+    motor: bool
+    pwm: int = Field(..., ge=0, le=255, strict=True)
+    buzzer: bool
+    ldr: int = Field(..., ge=0, le=1023, strict=True)
+    ambiente: int = Field(..., ge=0, le=1023, strict=True)
+    margen: int = Field(..., ge=0, le=1023, strict=True)
+    haz: bool
+    frutas: int = Field(..., ge=0, strict=True)
+    alarmas: int = Field(..., ge=0, strict=True)
+    t_estado_s: int = Field(..., ge=0, strict=True)
+    vcc_mv: int = Field(..., ge=0, le=10000, strict=True)
+    ram_libre: int = Field(..., ge=0, le=4096, strict=True)
+    salud: Literal["OK", "ALERTA", "FALLA"]
+
+
+class DiagnosticoE6(PayloadModel):
+    """Lo que el lector de E6 envía a E5 cada segundo (canal de diagnóstico).
+
+    `enlace` es el estado del USB visto por el lector: "ok" trae el último
+    latido en `hb`; los demás valores llegan con `hb` en null.
+    """
+
+    estacion: Literal["E6"]
+    enlace: Literal["ok", "sin_heartbeat", "puerto_no_encontrado", "puerto_ocupado"]
+    latidos_perdidos: int = Field(default=0, ge=0, strict=True)
+    reinicios: int = Field(default=0, ge=0, strict=True)
+    hb: HeartbeatE6 | None = None
+
+    @model_validator(mode="after")
+    def _hb_segun_enlace(self) -> "DiagnosticoE6":
+        if self.enlace == "ok" and self.hb is None:
+            raise ValueError("Con enlace 'ok' se debe enviar el latido en 'hb'")
+        if self.enlace != "ok" and self.hb is not None:
+            raise ValueError("Sin enlace no se envía 'hb'")
+        return self

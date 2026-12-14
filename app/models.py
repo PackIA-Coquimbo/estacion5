@@ -186,3 +186,51 @@ class EventoCinta(Base):
     falla_mecanica: Mapped[bool] = mapped_column(Boolean, nullable=False)
     id_fruta_en_cinta: Mapped[str | None] = mapped_column(String(100))
     ts: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+
+class MuestraDiagnosticoE6(Base):
+    """Historial reducido del latido de E6: una fila cada 10 s o al cambiar
+    enlace, estado o salud. Se conserva 24 h y no se borra al reiniciar la
+    producción (no depende de lotes)."""
+
+    __tablename__ = "muestra_diagnostico_e6"
+    __table_args__ = (Index("ix_muestra_diagnostico_e6_recibido", "recibido_en"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    recibido_en: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=ahora_utc, nullable=False
+    )
+    enlace: Mapped[str] = mapped_column(String(30), nullable=False)
+    seq: Mapped[int | None] = mapped_column(Integer)
+    uptime_s: Mapped[int | None] = mapped_column(Integer)
+    estado: Mapped[str | None] = mapped_column(String(20))
+    motor: Mapped[bool | None] = mapped_column(Boolean)
+    pwm: Mapped[int | None] = mapped_column(Integer)
+    buzzer: Mapped[bool | None] = mapped_column(Boolean)
+    ldr: Mapped[int | None] = mapped_column(Integer)
+    ambiente: Mapped[int | None] = mapped_column(Integer)
+    margen: Mapped[int | None] = mapped_column(Integer)
+    haz: Mapped[bool | None] = mapped_column(Boolean)
+    frutas: Mapped[int | None] = mapped_column(Integer)
+    alarmas: Mapped[int | None] = mapped_column(Integer)
+    t_estado_s: Mapped[int | None] = mapped_column(Integer)
+    vcc_mv: Mapped[int | None] = mapped_column(Integer)
+    ram_libre: Mapped[int | None] = mapped_column(Integer)
+    salud: Mapped[str | None] = mapped_column(String(10))
+
+
+class EventoDiagnostico(Base):
+    """Eventos de salud de un equipo de estación: reinicio, desconexión,
+    reconexión, cambio de salud y lector sin datos."""
+
+    __tablename__ = "evento_diagnostico"
+    __table_args__ = (Index("ix_evento_diagnostico_creado", "creado_en"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    estacion: Mapped[str] = mapped_column(String(2), nullable=False)
+    tipo: Mapped[str] = mapped_column(String(30), nullable=False)
+    nivel: Mapped[str] = mapped_column(String(10), nullable=False)
+    mensaje: Mapped[str] = mapped_column(String(300), nullable=False)
+    creado_en: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=ahora_utc, nullable=False
+    )
