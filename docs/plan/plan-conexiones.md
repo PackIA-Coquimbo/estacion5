@@ -2,7 +2,11 @@
 
 **Objetivo:** que las estaciones E1, E2, E3, E4 y E6 envíen sus mensajes a E5 (Raspberry Pi 5) por la red del proyecto, de forma estable y lista para la demo.
 **Jornada de conexiones:** miércoles 18 de noviembre de 2026, con **todo el equipo** (Gabriel, Maicol y Christian). Todas las fases se hacen en conjunto.
-**Base técnica:** [`conexion-estaciones.md`](conexion-estaciones.md) (cómo se comunican y por qué cable) · maqueta: [`conexion-estaciones.html`](conexion-estaciones.html) · contratos: [`../formato_datos/`](../formato_datos/).
+**Documentación vigente:** la [guía de conexión e integración v3](../integracion/guia-api-e5.md) reúne la red, el contrato y el envío/consulta de datos. Este plan conserva los pasos detallados para el router, la Raspberry Pi y el cableado; la [configuración física registrada](../avance/registro-conexiones.md) indica qué se hizo realmente. Maqueta: [`conexion-estaciones.html`](conexion-estaciones.html).
+
+> El contenido de este plan puede incluir tareas pendientes o pasos históricos.
+> Antes de conectar estaciones físicas, confirma en el registro que la Pi y la
+> API están disponibles en `192.168.0.10`.
 
 ---
 
@@ -36,7 +40,7 @@
 |---|---|
 | Raspberry Pi 5 | ✅ Disponible |
 | Fuente oficial USB-C de 27 W para la Pi | ⏳ Por confirmar |
-| Tarjeta microSD de 32 GB | ❌ La que había quedó dañada el 27/11 (errores de E/S). Falta una nueva de marca (A1/A2) · se graba con un adaptador SD |
+| Tarjeta microSD de 32 GB | ✅ Nueva desde el 2/12 (la anterior quedó dañada el 27/11) · se graba con un adaptador SD |
 | Router TP-Link Archer AX1800 (Wi-Fi 6, doble banda) con su fuente | ✅ Disponible |
 | Monitor | ✅ Disponible |
 | Cable micro-HDMI a HDMI | ✅ Disponible |
@@ -44,10 +48,10 @@
 | Notebook con Windows o Linux para configurar y probar | ✅ Los del equipo |
 | Tubos PVC con abrazaderas y tees | ✅ Disponibles · falta medir si alcanzan (Fase 6) |
 | Codos y uniones PVC | ⏳ Por confirmar según el recorrido |
-| Cables de red (uno por equipo cableado, más 2 de repuesto) | ❌ Hay 2 (uno en el WAN y otro malo); falta al menos 1 bueno ahora y uno por estación después |
-| Switch de 8 puertos | ⏳ Por conseguir |
+| Cables de red (uno por estación, uno del router al switch y 2 de repuesto) | ❌ Hay 2, ambos en uso (WAN y Pi); faltan 6 más los repuestos |
+| Switch D-Link DES-1005A (5 puertos 10/100, no administrable) | ✅ Llegó el 4 de diciembre |
 
-**Límite actual:** el router trae 4 puertos LAN. Uno es para la Pi, así que **solo 3 estaciones pueden ir por cable** hasta que llegue el switch. Las otras van por Wi-Fi mientras tanto.
+**Decisión (4 de diciembre): todas las estaciones van por cable de red (Ethernet, RJ45); no se usa Wi-Fi para las estaciones.** El router trae 4 puertos LAN (uno es de la Pi). Con el switch conectado a uno de ellos quedan 6 puertos libres, suficientes para las 5 estaciones. El Wi-Fi queda solo para los notebooks del equipo.
 
 ---
 
@@ -55,16 +59,17 @@
 
 Todas las IP de equipos de la línea se **reservan en el router** (paso 2.5), así cada equipo recibe siempre la misma.
 
-| Equipo | IP | Conexión ahora | Conexión con switch |
+| Equipo | IP | Conexión | Puerto sugerido |
 |---|---|---|---|
 | Router | `192.168.0.1` | — | — |
-| Raspberry Pi 5 (E5) | `192.168.0.10` | Cable, LAN 1 | Cable |
-| E1 | `192.168.0.11` | Por definir | Cable |
-| E2 | `192.168.0.12` | Por definir | Cable |
-| E3 | `192.168.0.13` | Por definir | Cable |
-| E4 | `192.168.0.14` | Por definir | Cable |
-| E6 | `192.168.0.16` | Por definir | Cable |
-| Notebooks del equipo | Automática (`.100` en adelante) | Wi-Fi | Wi-Fi |
+| Raspberry Pi 5 (E5) | `192.168.0.10` | Cable | Router LAN 1 |
+| E1 | `192.168.0.11` | Cable (equipo por confirmar) | Switch |
+| E2 | `192.168.0.12` | Cable, Raspberry Pi | Router LAN 2 |
+| E3 | `192.168.0.13` | Cable (equipo por confirmar) | Router LAN 3 |
+| E4 | `192.168.0.14` | Cable, vía notebook puente con adaptador USB a LAN ([detalle](../integracion/puente-e4-notebook.md)) | Switch |
+| E6 | `192.168.0.16` | Cable, Arduino con Ethernet Shield/W5500 o notebook puente (por decidir) | Switch |
+| Switch | — | Cable a un puerto LAN del router | Router LAN 4 |
+| Notebooks del equipo | Automática | Wi-Fi o cable | Cualquiera libre |
 
 **Dirección a la que envía cada estación:** `http://192.168.0.10:8000/api/v1/ingest/eX` (cambiando `eX` por `e1`, `e2`, `e3`, `e4` o `e6`).
 
@@ -172,7 +177,7 @@ En **Advanced → Wireless → Wireless Settings**:
 
 ## 4. Fase 2 — Pi en la red con la API · Responsables: todos
 
-> **Avance:** el 25 de noviembre se grabó la microSD con un adaptador SD y se siguió el plan original (microSD y Pi por cable). La idea del pendrive y la Wi-Fi provisoria del 18 ya no se usa. Detalle y pendientes en [`../avance/registro-conexiones.md`](../avance/registro-conexiones.md), sección 4.
+> **Último estado físico registrado (27 de noviembre de 2026):** la microSD falló y la instalación de la Pi debe repetirse con una tarjeta nueva. La idea del pendrive y la Wi-Fi provisoria del 18 ya no se usa. Confirma el estado actual y los pasos ya realizados en [`../avance/registro-conexiones.md`](../avance/registro-conexiones.md), sección 4.
 
 ### 2.1 Preparar la tarjeta microSD (en un notebook)
 
@@ -266,7 +271,7 @@ cd ~
 git clone https://github.com/PackIA-Coquimbo/estacion5.git estacion5-backend
 cd estacion5-backend
 cp .env.example .env
-nano .env                                        # cambiar API_BIND_ADDRESS=127.0.0.1 por API_BIND_ADDRESS=192.168.0.10 (guardar: Ctrl+O, Enter; salir: Ctrl+X)
+nano .env                                        # cambiar API_BIND_ADDRESS=127.0.0.1 por API_BIND_ADDRESS=0.0.0.0 (guardar: Ctrl+O, Enter; salir: Ctrl+X)
 docker compose -f docker-compose.yml up -d --build
 ```
 
@@ -313,8 +318,8 @@ Todos se escriben dentro de `~/estacion5-backend`:
 
 ### ✅ Listo cuando
 
-- [ ] `http://192.168.0.10:8000/docs` abre desde un notebook en el Wi-Fi.
-- [ ] Sigue abriendo después de reiniciar la Pi, sin tocar nada.
+- [x] `http://192.168.0.10:8000/docs` abre desde un notebook en el Wi-Fi. (Escribir `http://`; si el navegador cambia a `https://` da `ERR_SSL_PROTOCOL_ERROR`.)
+- [x] Sigue abriendo después de reiniciar la Pi, sin tocar nada.
 
 ---
 
@@ -396,49 +401,98 @@ Debe dar el mismo resultado que en los notebooks: todos los tests pasan.
 
 ---
 
-## 6. Fase 4 — Conectar las estaciones reales · Responsables: todos
+## 6. Fase 4 — Conectar las estaciones reales (todas por cable) · Responsables: todos
+
+**Objetivo:** que cada estación (E1, E2, E3, E4 y E6) quede conectada **por cable de red** a la línea, con su IP fija, y envíe al menos un mensaje que la API de E5 acepte. Todo ocurre dentro de la red del router: no se necesita internet.
+
+**Antes de empezar:** Fases 1 y 2 listas (router configurado y API respondiendo en `http://192.168.0.10:8000/docs`).
+
+**Material:** router, switch D-Link DES-1005A con su fuente, un cable de red por estación más uno del router al switch, el adaptador USB a LAN del notebook de E4 y un notebook con el repo descargado para las pruebas.
 
 ### 4.1 Levantar información de cada estación
 
-Completa esta tabla con cada equipo de estación:
+Pregúntale al responsable de cada estación:
 
-| Estación | Equipo (PC, Pi, ESP32, Arduino) | ¿Tiene puerto de red? | Distancia aprox. al router | Conexión asignada |
+> Para conectarlos a E5 por cable de red necesitamos saber:
+> 1. ¿Qué equipo envía los datos (PC, notebook, Raspberry, ESP32 o Arduino, y qué modelo)?
+> 2. ¿Ese equipo tiene puerto de red RJ45?
+> 3. ¿Dónde va a estar en la línea?
+
+Si no lo saben, revisa el equipo en persona:
+
+| Equipo | ¿Puerto RJ45? | Qué hacer |
+|---|---|---|
+| PC o Raspberry Pi | Casi siempre sí | Cable directo |
+| Notebook | Muchos no tienen | Adaptador USB a LAN |
+| Arduino UNO | No | Ethernet Shield (W5100) o módulo W5500, o un notebook puente por USB (como E4) |
+| ESP32 | No | Módulo Ethernet (por ejemplo W5500) o un equipo puente |
+
+Mide la distancia de cada estación al router o al switch **siguiendo el recorrido del cable** (por el piso, bajo la cinta), no en línea recta. Sirve para saber el largo de cada cable.
+
+Completa la tabla (el registro de avance lleva la versión al día, con MAC y pruebas):
+
+| Estación | Equipo | ¿Puerto RJ45? | Distancia aprox. | Puerto asignado |
 |---|---|---|---|---|
-| E1 | | | | |
-| E2 | | | | |
-| E3 | | | | |
-| E4 | | | | |
-| E6 | | | | |
+| E1 | | | | Switch |
+| E2 | Raspberry Pi | Sí | | Router LAN 2 |
+| E3 | | | | Router LAN 3 |
+| E4 | Arduino + notebook puente | Sí, con adaptador USB a LAN | | Switch |
+| E6 | Arduino | No (falta decidir shield o puente) | | Switch |
 
-### 4.2 Repartir las conexiones mientras no hay switch
+### 4.2 Conectar el switch y repartir los puertos
 
-- Los **3 puertos LAN libres** (LAN 2, 3 y 4) van para las estaciones que **tienen puerto de red** y envían más mensajes. La prioridad es **E2 y E3**, que envían datos de cada fruta.
-- Las demás se conectan por Wi-Fi: `PackIA-Linea` (2,4 GHz) si es ESP32 o Arduino con Wi-Fi, y `PackIA-Linea-5G` si es un PC o una Pi.
-- Una estación con **Arduino Uno** no tiene red propia. Necesita un Ethernet Shield o un equipo intermedio por USB (ver `conexion-estaciones.md`).
+1. Conecta la fuente del switch y enciéndelo.
+2. Conecta un cable desde un **puerto LAN del router** (se sugiere LAN 4) a **cualquier puerto del switch**. **Nunca** al puerto WAN/Internet del router.
+3. Revisa que se encienda la luz de ese puerto en el router y en el switch.
 
-### 4.3 Conectar y reservar la IP de cada estación
+Reparto sugerido:
+
+| Equipo | Puerto | Uso |
+|---|---|---|
+| Router | LAN 1 | Pi (E5) |
+| Router | LAN 2 y LAN 3 | E2 y E3 |
+| Router | LAN 4 | Cable al switch |
+| Switch | 1 puerto | Cable al router |
+| Switch | 3 puertos | E1, E4 (notebook puente) y E6 |
+| Switch | 1 puerto | Libre (repuesto o notebook de pruebas) |
+
+- **Da lo mismo el puerto exacto:** la IP va amarrada a la MAC del equipo, no al puerto. El reparto sirve para ordenarse y etiquetar los cables.
+- ⚠️ **Nunca** conectes un puerto del switch a otro del mismo switch: se forma un bucle y se cae toda la red.
+- Etiqueta cada cable **en ambos extremos** (`E1`, `E2`, …, `E5-Pi`, `Router-Switch`).
+
+**Casos especiales:**
+- **E4 (decidido el 3 de diciembre):** su Arduino va por USB a un notebook puente, que se conecta por cable con un adaptador USB a LAN. La reserva `192.168.0.14` se hace con la MAC **del adaptador**. Ver [`puente-e4-notebook.md`](../integracion/puente-e4-notebook.md).
+- **E6 (por decidir):** su Arduino UNO no tiene red. Opción 1: Ethernet Shield o módulo W5500 sobre el Arduino, que envía directo a E5 con la librería `Ethernet` (usa los pines 10 a 13, y el 4 si tiene lector SD; revisar que no choquen con los motores o sensores de E6). Opción 2: notebook puente por USB, igual que E4.
+
+### 4.3 Obtener la MAC y reservar la IP de cada estación
 
 Repite esto con cada estación:
 
-1. Conecta el equipo por cable al puerto LAN asignado, o al Wi-Fi que le corresponda.
-2. En el router, busca el equipo en **Network Map → Clients** (o en **Advanced → Network → DHCP Server**) y anota su **MAC**.
-3. Resérvale su IP de la sección 2 (como en el paso 2.5), con la descripción `E1`, `E2`, etc.
-4. Reinicia la conexión de red del equipo (o el equipo) para que tome la IP nueva.
+1. Conecta el equipo por cable a su puerto y enciéndelo.
+2. Obtén la **MAC de la conexión por cable** (no la del Wi-Fi: son distintas):
+   - **Raspberry Pi o Linux:** `cat /sys/class/net/eth0/address`
+   - **Windows:** `getmac /v` (la fila "Ethernet" o la del adaptador USB a LAN)
+   - **Mac:** `ifconfig` (la línea `ether` del adaptador de red por cable)
+   - **Arduino con Ethernet Shield o W5500:** la MAC la define el programa (`byte mac[] = {...}`), a veces viene en una etiqueta del shield. Tiene que ser **única** en la red.
+   - **Desde el router:** `http://192.168.0.1` → **Advanced → Network → DHCP Server**, lista de clientes (aparece con su nombre y MAC).
+3. En el router, resérvale su IP de la sección 2 (como en el paso 2.5), con la descripción `E1`, `E2`, etc.
+4. Reinicia el equipo (o su conexión de red) para que tome la IP nueva. En una Pi: `sudo reboot` y después `hostname -I` debe mostrar su IP.
 5. Comprueba desde el equipo de la estación: `ping 192.168.0.10`.
 6. Respalda la configuración del router (paso 1.8).
+7. Anota la MAC y la IP en el registro de avance.
 
 ### 4.4 Lo que se entrega a cada estación
 
 Envíale a cada estación este mensaje (cambiando `eX` y `EX`):
 
 > **Conexión a E5**
-> - Red Wi-Fi: `PackIA-Linea` (2,4 GHz) o `PackIA-Linea-5G` (5 GHz). La clave se entrega en persona.
-> - Tu IP fija: `192.168.0.1X`.
+> - Conexión: **cable de red** al puerto que se te asignó (router o switch de la línea). No se usa Wi-Fi.
+> - Tu IP fija: `192.168.0.1X` (reservada en el router con la MAC de tu equipo; no la configures a mano).
 > - Envía cada mensaje con `POST` a: `http://192.168.0.10:8000/api/v1/ingest/eX`
 > - Encabezado: `Content-Type: application/json`
 > - Formato: el contrato v3 de `docs/formato_datos/EX.json` (un mensaje por mandarina). Guía con ejemplos: `docs/integracion/guia-api-e5.md`.
 > - Respuestas: `201` es aceptado; `422` es un mensaje con formato incorrecto (el texto de la respuesta dice qué campo falla); un error de conexión significa que no llegó.
-> - Si no llega o no hay respuesta en 5 s, guarda el mensaje y reintenta cada 2 s, hasta 5 veces.
+> - Política recomendada para el emisor: usar timeout finito, guardar el mensaje pendiente y reintentar el mismo JSON sin cambiar el timestamp. La API no almacena mensajes que no recibió ni implementa la cola de reintentos.
 
 ### 4.5 Prueba de cada estación
 
@@ -456,19 +510,23 @@ curl -X POST http://192.168.0.10:8000/api/v1/ingest/e6 \
 curl.exe -X POST http://192.168.0.10:8000/api/v1/ingest/e6 -H "Content-Type: application/json" --data-binary "@docs/formato_datos/E6.json"
 ```
 
-- Se sugiere empezar por **E6**, porque su mensaje es el más simple.
+- Se sugiere empezar por **E6**, porque su mensaje es el más simple (si E6 todavía no está conectada, se prueba su mensaje desde un notebook).
 - La respuesta debe ser `201`. Si la Pi tiene una versión vieja de la API, actualízala (`git pull` y reconstruir, ver 2.10).
 - En la Pi, `docker compose logs -f` muestra cada mensaje que llega.
+- La prueba definitiva es que **el propio equipo de la estación** envíe su mensaje real, no solo el `curl` desde un notebook.
 
 ### ✅ Listo cuando
 
-- [ ] La tabla 4.1 está completa.
-- [ ] Cada estación hace `ping` a la Pi desde su equipo real.
+- [ ] La tabla 4.1 está completa y la MAC e IP de cada estación están en el registro.
+- [ ] El switch está conectado a un puerto LAN del router y los cables están etiquetados.
+- [ ] Cada estación está conectada **por cable** y hace `ping` a la Pi desde su equipo real.
 - [ ] Cada estación envía al menos un mensaje que la API responde con `201`.
 
 ---
 
 ## 7. Fase 5 — Llega el switch: todo por cable · Responsables: todos
+
+> **Actualización (4 de diciembre):** el switch ya llegó y se conecta en el paso 4.2. Esta fase queda como referencia y para revisar que todo siga por cable después de mover equipos.
 
 Un switch común (no administrable) **no se configura**: se enchufa y funciona.
 
@@ -485,7 +543,7 @@ Un switch común (no administrable) **no se configura**: se enchufa y funciona.
 ### ✅ Listo cuando
 
 - [ ] Todas las estaciones con puerto de red envían por cable.
-- [ ] El Wi-Fi solo queda para notebooks y equipos sin puerto (ESP32).
+- [ ] El Wi-Fi solo queda para los notebooks del equipo.
 
 ---
 
@@ -575,7 +633,7 @@ No hace falta esperar al switch: las fases 1 a 4 se pueden hacer solo con el rou
 | `ssh` avisa *REMOTE HOST IDENTIFICATION HAS CHANGED* | Se reinstaló la Pi con la misma IP | En el notebook: `ssh-keygen -R 192.168.0.10` y volver a entrar |
 | `apt update` o `get.docker.com` fallan | El router no tiene internet | Revisar el cable WAN o usar el plan B de la sección 12 |
 | `docker: permission denied` | Falta aplicar el permiso de Docker | Salir con `exit` y volver a entrar por SSH |
-| `/docs` abre en la Pi pero no desde el notebook | Falta el `.env` con `API_BIND_ADDRESS=192.168.0.10` (paso 2.7), o el notebook está en otra red | En la Pi: `grep API_BIND .env` debe mostrar `192.168.0.10` (si no, corregir y repetir `docker compose -f docker-compose.yml up -d`). Confirmar que el notebook esté en `PackIA-Linea` y no en la red de la universidad |
+| `/docs` abre en la Pi pero no desde el notebook | Falta el `.env` con `API_BIND_ADDRESS=0.0.0.0` (paso 2.7), o el notebook está en otra red | En la Pi: `grep API_BIND .env` debe mostrar `0.0.0.0` (si no, corregir y repetir `docker compose -f docker-compose.yml up -d`). Confirmar que el notebook esté en `PackIA-Linea` y no en la red de la universidad |
 | La API responde **422** | El mensaje no cumple el contrato v3 (o la Pi tiene una versión vieja de la API) | Leer el detalle de la respuesta: dice qué campo falla. Ver la nota de la Fase 3 |
 | Un ESP32 no encuentra la red | Está buscando 5 GHz o la red usa solo WPA3 | Conectarlo a `PackIA-Linea` (2,4 GHz) con WPA2 |
 | Cortes intermitentes por Wi-Fi | Interferencia de otras redes | Pasar ese equipo a cable o fijar un canal en 1.5 (en 2,4 GHz: 1, 6 u 11) |
@@ -588,9 +646,9 @@ No hace falta esperar al switch: las fases 1 a 4 se pueden hacer solo con el rou
 
 | Riesgo | Qué hacer |
 |---|---|
-| El switch no llega a tiempo | Seguir con 3 estaciones por cable y el resto por Wi-Fi. Priorizar el cable para E2 y E3. |
+| Faltan cables de red o son cortos | Medir las distancias en 4.1 antes de comprar; tener 2 cables de repuesto. |
 | La red de la universidad no permite conectar el router al WAN | Plan B: compartir internet desde un celular por cable USB o Wi-Fi a la Pi solo durante la instalación (Fase 2.6). Después la línea funciona sin internet. |
-| Una estación no tiene puerto de red (por ejemplo un Arduino Uno) | Ethernet Shield, equipo intermedio por USB o ESP32 por Wi-Fi (ver `conexion-estaciones.md`). |
+| Una estación no tiene puerto de red (por ejemplo un Arduino Uno) | Ethernet Shield o módulo W5500, o equipo puente por USB con adaptador USB a LAN (como E4). No se usa Wi-Fi para estaciones. |
 | La IP de la Pi cambia | Reservarla en el router (2.5) y no depender de la IP automática. |
 | Alguien cambia la configuración del router | La clave de administrador la conoce solo el equipo, y hay respaldo (1.8). |
 | La microSD se daña | Apagar siempre con `sudo shutdown -h now`. Tener una microSD de respaldo con la instalación hecha. |
@@ -621,7 +679,7 @@ Completar al terminar cada fase. **Sin contraseñas.**
 | Decisión | Quién |
 |---|---|
 | Qué equipo usa cada estación y si tiene puerto de red | Todos, con cada estación |
-| Qué estaciones ocupan los 3 puertos LAN libres mientras no hay switch | Todos, después de completar la tabla 4.1 |
+| Cómo se conecta E6 por cable (Ethernet Shield/W5500 o notebook puente) | Todos, con E6 |
 | Si el router se conecta a internet durante la demo | Todos |
 | Dónde se guardan las contraseñas y el respaldo del router | Todos |
-| Si se usa la clave `X-API-Key` en la primera demo | Todos |
+| MAC, IP reservada y tipo de conexión de cada estación | Responsable de cada estación |

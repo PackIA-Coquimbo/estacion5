@@ -311,7 +311,7 @@ La Pi 5 es el equipo de E5: corre la API y la base de datos, y muestra el dashbo
 | Sistema | Raspberry Pi OS de **64 bits** (la imagen `python:3.11-slim` y las dependencias tienen versión ARM64). |
 | Base de datos | **SQLite en modo WAL** en un volumen persistente (menos RAM que PostgreSQL). Preferir SSD; con tarjeta SD, hacer respaldos periódicos. |
 | Arranque | `restart: unless-stopped` en `docker-compose.yml` y Docker habilitado al inicio. Sin `--reload` en producción. |
-| Dashboard | La API sirve `frontend/` (`StaticFiles`) y Chromium abre `http://localhost:8000/` en kiosko al encender la Pi. |
+| Dashboard | La API sirve `frontend/` (`StaticFiles`) y Chromium abre `http://192.168.0.10:8000/` en kiosko al encender la Pi. |
 | Red | IP fija para la Pi; las otras estaciones y el parámetro `?api=` usan esa IP. |
 | Hora | NTP activo; si la Pi arranca sin red, la hora de recepción sirve de respaldo al `timestamp` de la estación. |
 | Monitoreo | Endpoint con temperatura, CPU y RAM **reales** (`psutil`) para el panel de la Pi, y `healthcheck` en el compose. |
@@ -320,6 +320,6 @@ La Pi 5 es el equipo de E5: corre la API y la base de datos, y muestra el dashbo
 |---|---|---|
 | Maicol (B) | Compose con `restart`, volumen de la BD, sin `--reload`, `healthcheck`; probar `docker compose up` **en la Pi**; configurar NTP e IP fija. | Día 4–5 |
 | Gabriel (A) | SQLite con WAL por defecto; `StaticFiles` para servir el frontend; endpoint `GET /api/v1/sistema` con métricas reales de la Pi. | Día 3–4 |
-| Christian (C) | Script de kiosko (`chromium-browser --kiosk --noerrdialogs --disable-infobars http://localhost:8000/`) con arranque automático; panel de la Pi con datos reales; probar tamaños en el monitor real. | Día 4–5 |
+| Christian (C) | Script de kiosko (`chromium-browser --kiosk --noerrdialogs --disable-infobars http://192.168.0.10:8000/`) con arranque automático; panel de la Pi con datos reales; probar tamaños en el monitor real. | Día 4–5 |
 
 **Probar en la Pi real antes de la Semana 6**, no dejarlo para la demo.

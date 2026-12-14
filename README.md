@@ -14,8 +14,13 @@ sin `id_grupo` ni arreglos `frutas[]`. Los contratos JSON de
   idempotentes.
 - Consultas de lotes, mandarinas, métricas, alertas, cinta y estado de las
   estaciones.
-- Guía de envío, consulta y diferencias pendientes en las otras estaciones:
+- El dashboard consulta la API por defecto y actualiza la operación cada 5 s;
+  la simulación local se activa explícitamente con `?sim=1`.
+- Guía de conexión física, contrato v3, envío, reintentos y consultas desde las
+  estaciones:
   [`docs/integracion/guia-api-e5.md`](docs/integracion/guia-api-e5.md).
+- Pasos detallados de configuración del router y la Raspberry Pi:
+  [`docs/plan/plan-conexiones.md`](docs/plan/plan-conexiones.md).
 - Pronóstico de frutas/hora y porcentaje de rechazo preparado con evaluación
   temporal. **No se ha entrenado un modelo de producción**: el repositorio no
   tiene historial real de E5. El entrenamiento fallará explícitamente hasta
@@ -41,6 +46,9 @@ indica los cambios necesarios; no se modificaron esos repositorios en esta rama.
 | PATCH | `/api/v1/alertas/{id_alerta}` | Resolver una alerta |
 | GET | `/api/v1/estaciones/estado` | Señal de estaciones y estado de E6 |
 | GET | `/api/v1/sistema` | CPU, RAM, temperatura y espacio del disco |
+| POST | `/api/v1/ingest/e1/imagen` | Cargar una imagen E1 por multipart después de la lectura JSON |
+| GET | `/api/v1/imagenes-e1` y `/api/v1/imagenes-e1/{id_imagen}` | Listar y descargar imágenes E1 |
+| GET | `/api/v1/sistema/comunicaciones` | Últimos cinco POST de ingesta; historial en memoria |
 | GET | `/api/v1/predicciones` | Evaluación y pronóstico entrenado; `503` si no existe modelo |
 
 Una ingesta válida responde `201` e incluye `lectura_id` y `duplicado`. Si se
@@ -52,7 +60,8 @@ Mensajes inválidos reciben `422`; un `id_fruta` asociado a otro lote recibe
 
 Todos los mensajes requieren `id_lote`, `timestamp` ISO 8601 con zona horaria y
 `estacion` correspondiente a la ruta. E1–E4 incluyen `id_fruta` y un objeto
-`datos`; E6 informa `estado_cinta` y opcionalmente `id_fruta_en_cinta`.
+`datos`; E6 informa `estado_cinta`, opcionalmente `id_fruta_en_cinta` y la
+lectura cruda `lectura_ldr` (0–1023) cuando la envía el lector USB.
 
 Ejemplo E3:
 
@@ -115,8 +124,10 @@ port-forwarding en el router. En la Pi, enlazar el puerto Docker solo a la
 interfaz LAN y limitarlo con el firewall a la subred de las estaciones. CORS
 solo se aplica a navegadores; no autentica clientes HTTP.
 
-En `.env`, `API_BIND_ADDRESS` debe ser `192.168.0.10` para que las otras
-estaciones accedan a la Pi; el valor de desarrollo de ejemplo es `127.0.0.1`.
+En `.env` de la Pi, `API_BIND_ADDRESS` debe ser `0.0.0.0` para que las otras
+estaciones accedan a la Pi (en `http://192.168.0.10:8000`); el valor de
+desarrollo de ejemplo es `127.0.0.1`. No usar `192.168.0.10`: si Docker arranca
+antes de que la Pi reciba esa IP, el contenedor no levanta tras un reinicio.
 `CORS_ORIGINS` se puede ajustar para los orígenes web autorizados.
 
 ## Ejecución
@@ -134,7 +145,7 @@ aplica `docker-compose.override.yml` para recarga en caliente.
 
 ### Raspberry Pi
 
-Editar `.env` y fijar `API_BIND_ADDRESS=192.168.0.10`, luego iniciar solo el
+Editar `.env` y fijar `API_BIND_ADDRESS=0.0.0.0`, luego iniciar solo el
 Compose base, sin recarga:
 
 ```bash

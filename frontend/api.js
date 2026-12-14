@@ -11,7 +11,7 @@
  *                     Hay que abrir la página desde un servidor, no con doble clic.
  *   ?sim=1            El dashboard usa sus datos simulados internos y no llama a la API (plan B de la demo).
  *
- * Forma de las respuestas (propuesta para el backend, contratos v3: una mandarina por pasada; ejemplos en frontend/mock/):
+ * Respuestas de la API v3 (una mandarina por lectura; ejemplos en frontend/mock/):
  *   getFrutas     -> { id_lote, total_frutas, frutas:[{ id_fruta, estado, ingreso, salida, calidad_visual, confianza_visual,
  *                      defectos_detectados, diametro_mm, tamano, categoria_final, probabilidad, alertas }] }
  *   getMetricas   -> { id_lote, desde, hasta, frutas_turno, frutas_ultima_hora, rechazadas, porcentaje_rechazo,
@@ -69,7 +69,7 @@
     sim: mode === "sim",
     base: base,
 
-    /* Lotes ordenados del más reciente al más antiguo. */
+    /* Lotes disponibles, ordenados desde el más reciente por la API. */
     getLotes: function () {
       return request("lotes", "/api/v1/lotes");
     },
@@ -91,13 +91,25 @@
     getEstaciones: function () {
       return request("estaciones", "/api/v1/estaciones/estado");
     },
+    /* Recursos del equipo que hospeda E5. */
+    getSistema: function () {
+      return request("sistema", "/api/v1/sistema");
+    },
+    /* Pronóstico entrenado; puede devolver 503 mientras no exista un modelo. */
+    getPredicciones: function () {
+      return request("predicciones", "/api/v1/predicciones");
+    },
     /* Trazabilidad completa de una mandarina. */
     getFruta: function (idFruta) {
       return request("fruta", "/api/v1/frutas/" + enc(idFruta));
     },
-    /* Estado de recursos del equipo que aloja la API. */
-    getSistema: function () {
-      return request("sistema", "/api/v1/sistema");
+    getImagenesE1: function () {
+      if (mode !== "api") return Promise.reject(new Error("Las imágenes requieren conexión con la API real"));
+      return getJSON(base + "/api/v1/imagenes-e1?limit=50");
+    },
+    getComunicaciones: function () {
+      if (mode !== "api") return Promise.reject(new Error("Los logs requieren conexión con la API real"));
+      return getJSON(base + "/api/v1/sistema/comunicaciones?limit=5");
     }
   };
 })();

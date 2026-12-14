@@ -67,6 +67,7 @@ class E6Data(PayloadModel):
     estado_cinta: Literal["normal", "detenida", "falla_mecanica"]
     falla_mecanica_detectada: bool
     id_fruta_en_cinta: str | None = Field(default=None, max_length=100)
+    lectura_ldr: int | None = Field(default=None, ge=0, le=1023, strict=True)
 
 
 class E6Payload(IngestaBase):

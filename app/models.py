@@ -99,6 +99,32 @@ class Fruta(Base):
     salida: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
+class ImagenE1(Base):
+    __tablename__ = "imagen_e1"
+    __table_args__ = (
+        UniqueConstraint("id_fruta", "sha256", name="uq_imagen_e1_fruta_sha256"),
+        Index("ix_imagen_e1_recibida", "recibida_en"),
+    )
+
+    id_imagen: Mapped[str] = mapped_column(String(32), primary_key=True)
+    id_lote: Mapped[str] = mapped_column(
+        String(50), ForeignKey("lote.id_lote", ondelete="CASCADE"), nullable=False
+    )
+    id_fruta: Mapped[str] = mapped_column(
+        String(100), ForeignKey("fruta.id_fruta", ondelete="CASCADE"), nullable=False
+    )
+    nombre_archivo: Mapped[str] = mapped_column(String(40), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    recibida_en: Mapped[datetime] = mapped_column(
+        UTCDateTime(),
+        default=ahora_utc,
+        server_default=func.current_timestamp(),
+        nullable=False,
+    )
+
+
 class Lectura(Base):
     __tablename__ = "lectura"
     __table_args__ = (
