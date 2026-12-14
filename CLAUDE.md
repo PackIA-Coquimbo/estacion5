@@ -63,7 +63,7 @@ SQLAlchemy 2.0 con SQLite.
 ## Estado del código (verificar antes de asumir)
 
 - **Todo está en v3** (una mandarina por mensaje, `id_fruta`, sin `id_grupo`): contratos en `docs/formato_datos/`, `app/schemas.py`, modelos SQLite (`app/models.py`, `app/script.sql`), simulador y tests.
-- `app/main.py`: ingesta `POST /api/v1/ingest/e1|e2|e3|e4|e6` que **guarda** en SQLite; consultas `GET /api/v1/lotes`, `/lotes/{id}/frutas`, `/frutas/{id}`, `/metricas`, `/alertas`, `/estaciones/estado` (incluye la cinta de E6), `/sistema`, `/sistema/comunicaciones`, `/predicciones` e `/imagenes-e1`. Reglas de anomalías en `app/reglas.py` y pronóstico en `app/prediccion.py`.
+- `app/main.py`: ingesta `POST /api/v1/ingest/e1|e2|e3|e4|e6` que **guarda** en SQLite; consultas `GET /api/v1/lotes`, `/lotes/{id}/frutas`, `/frutas/{id}`, `/metricas`, `/alertas`, `/estaciones/estado` (incluye la cinta de E6), `/diagnostico/e6` (latido del Arduino de E6, canal aparte de la producción; lógica en `app/diagnostico.py`), `/sistema`, `/sistema/comunicaciones`, `/predicciones` e `/imagenes-e1`. Reglas de anomalías en `app/reglas.py` y pronóstico en `app/prediccion.py`.
 - `tools/`: `simulador.py` (imita a E1–E4 y E6 con mensajes v3), `backup_db.py` y `entrenar_modelo.py`.
 - Docker: `docker-compose.yml` es la configuración base (Pi, sin `--reload`, volumen para la BD) y `docker-compose.override.yml` agrega el modo desarrollo.
 - `frontend/`: el dashboard (`index.html`, `app.js`) **lee de la API** a través de `api.js` desde el PR #29; `sim.js` queda como demostración con `?sim=1` y `?mock=1` usa los ejemplos de `mock/`.

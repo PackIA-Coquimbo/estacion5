@@ -2,9 +2,15 @@
 
 El Arduino de la Estación 6 (cinta) se conecta **por USB a la Raspberry Pi de
 E5**. El programa `tools/lector_e6.py` corre en la Pi, lee lo que informa el
-Arduino y lo envía a la API como mensajes v3 de E6
-([`docs/formato_datos/E6.json`](../formato_datos/E6.json)). El dashboard
-mantiene el flujo existente y ahora muestra también la última lectura del LDR.
+Arduino y hace dos envíos a la API:
+
+- **Producción:** el estado de la cinta, como mensajes v3 de E6
+  ([`docs/formato_datos/E6.json`](../formato_datos/E6.json)). Lo usan la tarjeta
+  E6 y el aviso de cinta detenida.
+- **Diagnóstico:** el latido del Arduino (heartbeat `HB` v1) cada 1 s, a
+  `POST /api/v1/diagnostico/e6`
+  ([`docs/formato_datos/E6-diagnostico.json`](../formato_datos/E6-diagnostico.json)).
+  Lo muestra el panel "Estación 6 · Arduino UNO" de **Sistema y diagnóstico**.
 
 **Solo lee.** E5 no controla la cinta: el Arduino sigue funcionando igual,
 con o sin el lector.
@@ -15,16 +21,21 @@ con o sin el lector.
 ┌──────────────┐  USB, 9600 baudios  ┌─────────────────────────────────────────────┐
 │ Arduino (E6) │ ──────────────────▶ │ Raspberry Pi 5 (E5)                         │
 │ motor + LDR  │  E6;AVANZANDO;620   │ tools/lector_e6.py ──▶ API 127.0.0.1:8000   │
-└──────────────┘                     │                         └──▶ dashboard      │
+│              │  HB;E6;1;...        │   /ingest/e6 + /diagnostico/e6 ──▶ dashboard│
+└──────────────┘                     │                                             │
                                      └─────────────────────────────────────────────┘
 ```
 
-El Arduino escribe una línea al cambiar de estado y al menos una vez por
-segundo (repo `estacion6`, commit `79801a5`):
+El Arduino (repo `estacion6`, commit `d5c8142`) escribe dos tipos de línea:
 
 ```text
-E6;<ESTADO>;<lectura del LDR 0-1023>
+E6;<ESTADO>;<lectura del LDR 0-1023>                     al cambiar de estado y cada 1 s
+HB;E6;1;seq;uptime_s;estado;motor;pwm;buzzer;ldr;ambiente;margen;haz;frutas;alarmas;t_estado_s;vcc_mv;ram_libre;salud
+                                                          cada 1 s (19 campos)
 ```
+
+El significado de cada campo del latido está en el README de `estacion6`. Una
+línea `HB` con otra cantidad de campos u otra versión se descarta.
 
 | Estado del Arduino | Qué pasa en la cinta | Se envía a E5 | El dashboard muestra |
 |---|---|---|---|
@@ -46,6 +57,25 @@ de enviar y a los 30 s el dashboard muestra E6 "Sin lectura". Si la API no
 responde, reintenta cada 2 s. El `id_lote` es el lote más reciente de E5
 (se consulta cada minuto); si la base no tiene ningún lote, usa `LINEA-E6`.
 Con `--lote` se fija uno.
+
+### Diagnóstico (latido HB)
+
+| Situación | Quién la detecta | Qué envía el lector | Panel de Sistema y diagnóstico |
+|---|---|---|---|
+| Latido normal | Lector | Cada latido, con `enlace: "ok"` | Luz según `salud`: verde OK, amarilla ALERTA, roja FALLA |
+| Sin latido por 3 s (USB suelto, Arduino detenido) | Lector | `enlace: "sin_heartbeat"` cada 1 s | Gris, "Sin latidos del Arduino" y evento |
+| No encuentra el puerto o está ocupado | Lector | `puerto_no_encontrado` o `puerto_ocupado` cada 1 s | Gris, con la causa |
+| `seq` o `uptime_s` bajan | Lector y E5 | Cuenta un reinicio | Evento y alerta "El Arduino de E6 se reinició" |
+| Salto en `seq` | Lector | Suma `latidos_perdidos` | Contador en "Enlace USB" |
+| Lector detenido o API reiniciada | E5: 5 s sin diagnóstico | — | Gris, "El lector de la Pi no envía datos" y evento |
+
+Al partir, el lector espera 3 s antes de informar `sin_heartbeat`, porque el
+Arduino calibra la luz 2 s antes de su primer latido. E5 guarda el último
+latido en memoria, una muestra cada 10 s por 24 h en `muestra_diagnostico_e6`
+y los eventos por 7 días en `evento_diagnostico`. Las alertas de desconexión,
+reinicio, salud ALERTA y lector sin datos van al lote activo (si no hay lote,
+queda solo el evento). La salud FALLA no crea otra alerta: ya la crea el flujo
+de producción (`e6_falla_cinta`).
 
 ## 2. Orden de encendido (importante)
 
@@ -96,7 +126,8 @@ cd ~/estacion5-backend
 python3 tools/lector_e6.py --dry-run
 ```
 
-Deben aparecer líneas como `Arduino: AVANZANDO (LDR 620)` y los JSON. Salir
+Deben aparecer líneas como `Arduino: AVANZANDO (LDR 620)`, `Salud del Arduino: OK`
+y los JSON de producción y de diagnóstico (uno por segundo). Salir
 con `Ctrl+C`.
 
 **Enviando a E5:**
@@ -145,6 +176,11 @@ Si la API todavía no arrancó, el lector reintenta solo. Para detenerlo:
 | 6 | Desconectar el USB | A los 30 s, E6 "Sin lectura"; al reconectar, vuelve sola (repetir el orden de la sección 2) |
 | 7 | `sudo systemctl restart packia-lector-e6` | El Arduino **no** pita de nuevo (no se reinició) |
 | 8 | `sudo reboot` de la Pi | El lector arranca solo y E6 vuelve a aparecer |
+| 9 | Abrir **Sistema y diagnóstico** con todo conectado | Panel de E6 verde, "Salud OK", último latido hace 0–1 s y gráfico del LDR moviéndose |
+| 10 | Desconectar el USB | En 3 a 5 s el panel queda gris ("Sin latidos" o "no encontrado") y aparece el evento |
+| 11 | Reconectar el USB (orden de la sección 2) | Vuelve a verde; eventos de reconexión y de reinicio del Arduino |
+| 12 | Tapar el haz al reanudar | Panel rojo "Salud en FALLA", buzzer "Sonando" |
+| 13 | `sudo systemctl stop packia-lector-e6` | A los 5 s, "El lector de la Pi no envía datos"; al iniciarlo, vuelve |
 
 ## 6. Problemas comunes
 
@@ -156,4 +192,6 @@ Si la API todavía no arrancó, el lector reintenta solo. Para detenerlo:
 | Solo `Línea ignorada` con caracteres raros | Velocidad distinta o programa antiguo en el Arduino | Confirmar que tiene cargado el commit `79801a5` (9600 baudios) |
 | Ninguna línea `E6;...` | El Arduino tiene un programa sin el informe | Cargar la versión actual del repo `estacion6` |
 | La cinta no arranca con el haz encendido | El Arduino midió la luz ambiente con el haz encendido | Repetir el orden de la sección 2 |
-| `E5 rechazó el mensaje (422)` | Contrato distinto entre el lector y la API | Revisar `docs/formato_datos/E6.json` y `app/schemas.py` |
+| `E5 rechazó el mensaje a ... (422)` | Contrato distinto entre el lector y la API | Revisar `docs/formato_datos/E6.json`, `E6-diagnostico.json` y `app/schemas.py` |
+| Panel de E6 gris con la cinta funcionando | El Arduino tiene el programa anterior, sin latido `HB` | Cargar el commit `d5c8142` del repo `estacion6` |
+| `E5 rechazó el mensaje a /api/v1/diagnostico/e6 (404)` | La API de la Pi es anterior a esta versión | `git pull` y `docker compose -f docker-compose.yml up -d --build` |

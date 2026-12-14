@@ -28,7 +28,7 @@ estaciones, la Pi o el switch al puerto **WAN/Internet** del router.
 | E2 | `192.168.0.12` | Planificada; falta registrar su MAC/reserva |
 | E3 | `192.168.0.13` | Planificada; falta registrar su MAC/reserva |
 | E4 | `192.168.0.14` | Planificada; falta registrar su MAC/reserva |
-| E6 | `192.168.0.16` | Planificada; falta registrar su MAC/reserva |
+| E6 | Sin IP | Arduino por USB directo a la Pi; lo lee `tools/lector_e6.py` ([lector-e6.md](lector-e6.md)) |
 
 Las direcciones de E1–E4 y E6 son reservas previstas, no confirmación de que
 cada estación ya esté configurada. Asignar/reservar la IP por MAC en el router
@@ -333,6 +333,8 @@ curl.exe "http://192.168.0.10:8000/api/v1/estaciones/estado"
 | `GET /api/v1/imagenes-e1/{id_imagen}` | Bytes de la imagen E1 |
 | `GET /api/v1/sistema/comunicaciones` | Últimos cinco POST recibidos por E5, para diagnóstico local |
 | `GET /api/v1/sistema` | CPU, RAM, temperatura y uso de almacenamiento |
+| `GET /api/v1/diagnostico/e6` | Conexión, salud, último latido y eventos del Arduino de E6 ([lector-e6.md](lector-e6.md)) |
+| `GET /api/v1/diagnostico/e6/historial?minutos=10` | Serie del LDR, haz y tensión de E6; `minutos` entre 1 y 1440 |
 | `GET /api/v1/predicciones` | Métricas de evaluación y pronóstico entrenado; `503` si aún no hay modelo |
 
 Las consultas pueden devolver `404` si el lote, la mandarina o la imagen no
@@ -356,7 +358,7 @@ el equipo físico. La guía no modifica código de las otras estaciones.
 | [estacion2](https://github.com/PackIA-Coquimbo/estacion2) | Tiene un cliente v3 (`src/e5_client.py`), emisor asíncrono y modo de envío E5 documentado. | Verificar que la ejecución normal active el emisor; usar IDs de E1 y el mapeo de calidad/confianza/defectos que establece el contrato. |
 | [estacion3](https://github.com/PackIA-Coquimbo/estacion3) | Tiene `envio_e5.py` para v3 y consulta de frutas. | Integrar el módulo al ciclo real de medición y asegurar un diámetro positivo y un `tamano` permitido. Cerrar con E3 el mapeo de revisión/calibre y los cortes de tamaño. |
 | [estacion4](https://github.com/PackIA-Coquimbo/estacion4) | Tiene consultas `GET` de frutas en E5 y envío `POST /api/v1/ingest/e4` en `fuentes.py`. | Confirmar que consulta y decisión corran en el flujo automático con una decisión por `id_fruta`; conservar reintentos idempotentes. |
-| [estacion6](https://github.com/PackIA-Coquimbo/estacion6) | El repositorio mantiene un prototipo Arduino; no se identificó un emisor HTTP a E5. | Añadir un cliente de red o puente que envíe estado al cambiar y *heartbeat* cada 10 s según `docs/formato_datos/E6.json`. |
+| [estacion6](https://github.com/PackIA-Coquimbo/estacion6) | El Arduino escribe por USB el estado `E6;ESTADO;LDR` y el latido `HB` v1 cada 1 s (commit `d5c8142`). El lector de la Pi los envía a `/ingest/e6` y `/diagnostico/e6`. | Cargar `d5c8142` en el Arduino, instalar el servicio del lector y hacer las pruebas de [lector-e6.md](lector-e6.md). |
 
 Los campos, valores admitidos y payloads son los de los
 [contratos v3](../formato_datos/README.md); el detalle de lo que cada equipo

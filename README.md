@@ -49,6 +49,9 @@ indica los cambios necesarios; no se modificaron esos repositorios en esta rama.
 | PATCH | `/api/v1/alertas/{id_alerta}` | Resolver una alerta |
 | GET | `/api/v1/estaciones/estado` | Señal de estaciones y estado de E6 |
 | GET | `/api/v1/sistema` | CPU, RAM, temperatura y espacio del disco |
+| POST | `/api/v1/diagnostico/e6` | Latido del Arduino de E6, enviado por `tools/lector_e6.py` cada 1 s |
+| GET | `/api/v1/diagnostico/e6` | Conexión, salud, último latido y eventos del Arduino de E6 |
+| GET | `/api/v1/diagnostico/e6/historial?minutos=10` | Serie del LDR y la tensión de E6 (1 s hasta 10 min; 10 s hasta 24 h) |
 | POST | `/api/v1/sistema/reiniciar` | Borrar los datos de producción y fotos con confirmación |
 | POST | `/api/v1/ingest/e1/imagen` | Cargar una imagen E1 por multipart después de la lectura JSON |
 | GET | `/api/v1/imagenes-e1` y `/api/v1/imagenes-e1/{id_imagen}` | Listar y descargar imágenes E1 |
