@@ -193,6 +193,33 @@ El `timestamp` debe ser ISO 8601 con zona horaria. E3 informa `tamano`; E5
 almacena el resultado y **no** vuelve a calcularlo. Los rangos 60/70 mm son la
 propuesta del contrato E5 y requieren confirmación de E3.
 
+### Lote activo
+
+El operador inicia el lote desde el panel **Sistema y diagnóstico →
+Administración de producción**. E5 genera un `id_lote` nuevo, finaliza el lote
+anterior y reemplaza el `id_lote` de cada payload recibido por el activo. Esto
+también aplica a las fotos: el campo `id_lote` del formulario multipart es
+opcional y E5 guarda la imagen bajo el lote activo. Las estaciones pueden seguir
+enviando el campo según el contrato v3; el valor recibido no prevalece sobre el
+lote activo. Si no hay lote activo, la ingesta responde `409` hasta que el
+operador inicie uno.
+
+Para iniciar un lote con la API:
+
+```bash
+curl.exe -i -X POST "http://192.168.0.10:8000/api/v1/lotes"
+```
+
+El reinicio de producción elimina todos los lotes, mandarinas, lecturas,
+alertas, eventos de cinta y fotos; conserva la configuración y el modelo de
+pronóstico. Requiere la confirmación exacta `BORRAR`:
+
+```bash
+curl.exe -i -X POST "http://192.168.0.10:8000/api/v1/sistema/reiniciar" \
+  -H "Content-Type: application/json" \
+  -d '{"confirmacion":"BORRAR"}'
+```
+
 ### Respuestas, duplicados y reintentos
 
 - `201 Created`: lectura guardada. El JSON de respuesta incluye `lectura_id` y
@@ -200,7 +227,7 @@ propuesta del contrato E5 y requieren confirmación de E3.
 - `201 Created` con `duplicado: true`: reintento exacto ya recibido; no crea otra
   lectura ni otra alerta.
 - `422 Unprocessable Entity`: estructura, estación, valor o timestamp inválido.
-- `409 Conflict`: `id_fruta` ya está asociado a otro `id_lote`.
+- `409 Conflict`: no hay lote activo o `id_fruta` ya está asociado a otro lote.
 
 Respuesta normal de una ingesta v3:
 
@@ -243,8 +270,9 @@ print(respuesta.status_code, respuesta.json())
 
 La imagen es una carga separada del JSON. Primero E1 debe enviar correctamente
 su lectura a `/api/v1/ingest/e1`; después sube el archivo como
-`multipart/form-data` a `/api/v1/ingest/e1/imagen` con `id_lote`, `id_fruta` e
-`imagen`. Debe usar el mismo lote e ID que registró en el paso anterior. Este
+`multipart/form-data` a `/api/v1/ingest/e1/imagen` con `id_fruta` e
+`imagen`. E5 asocia la foto al lote activo y comprueba que la fruta pertenezca a
+ese lote. Este
 flujo adicional a E5 no reemplaza el mecanismo que E1 use para compartir la
 imagen con E2.
 
@@ -255,7 +283,7 @@ base = "http://192.168.0.10:8000"
 with open(r"C:\capturas\M-0001.jpg", "rb") as archivo:
     respuesta = requests.post(
         f"{base}/api/v1/ingest/e1/imagen",
-        data={"id_lote": "LOTE-2026-11-A", "id_fruta": "M-0001"},
+        data={"id_fruta": "M-0001"},
         files={"imagen": ("M-0001.jpg", archivo, "image/jpeg")},
         timeout=15,
     )

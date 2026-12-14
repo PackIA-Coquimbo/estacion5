@@ -73,3 +73,7 @@ class E6Data(PayloadModel):
 class E6Payload(IngestaBase):
     estacion: Literal["E6"]
     datos: E6Data
+
+
+class ReinicioRequest(PayloadModel):
+    confirmacion: str = Field(..., min_length=1, max_length=50)

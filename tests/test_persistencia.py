@@ -34,8 +34,9 @@ def test_los_tests_no_usan_el_engine_real(client, engine_prueba):
     assert app.main.SessionLocal.kw["bind"] is engine_prueba
 
 
-def test_cada_test_parte_con_la_base_vacia(client, db):
-    for modelo in (Lote, Fruta, Lectura, Alerta):
+def test_cada_test_parte_con_un_lote_activo_vacio(client, db):
+    assert contar(db, Lote) == 1
+    for modelo in (Fruta, Lectura, Alerta):
         assert contar(db, modelo) == 0, modelo.__tablename__
 
 
@@ -102,8 +103,9 @@ def test_orden_inverso_consolida_una_fila_por_mandarina(client, db, contratos):
 
 def test_mismo_id_fruta_no_se_asocia_a_dos_lotes(client, contratos):
     assert client.post(ruta("E1"), json=contratos["E1"]).status_code == 201
+    segundo_lote = client.post("/api/v1/lotes")
+    assert segundo_lote.status_code == 201
     segundo_lote = copy.deepcopy(contratos["E2"])
-    segundo_lote["id_lote"] = "LOTE-OTRO"
     assert client.post(ruta("E2"), json=segundo_lote).status_code == 409
 
 

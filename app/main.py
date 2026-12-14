@@ -22,7 +22,7 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -44,7 +44,14 @@ from app.config import (
 from app.db import DATABASE_PATH, SessionLocal, crear_tablas, get_db
 from app.models import Alerta, EventoCinta, Fruta, ImagenE1, Lectura, Lote
 from app.reglas import AlertaEvaluada, evaluar, evaluar_sin_senal
-from app.schemas import E1Payload, E2Payload, E3Payload, E4Payload, E6Payload
+from app.schemas import (
+    E1Payload,
+    E2Payload,
+    E3Payload,
+    E4Payload,
+    E6Payload,
+    ReinicioRequest,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -127,6 +134,27 @@ def _obtener_o_crear_lote(session: Session, id_lote: str) -> Lote:
         session.add(lote)
         session.flush()
     return lote
+
+
+def _lote_activo(session: Session) -> Lote | None:
+    return session.scalar(
+        select(Lote)
+        .where(Lote.estado == "activo")
+        .order_by(Lote.creado_en.desc())
+        .limit(1)
+    )
+
+
+def _asignar_lote_activo(
+    payload: PayloadIngesta, session: Session
+) -> PayloadIngesta:
+    lote = _lote_activo(session)
+    if lote is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No hay un lote activo; inicia uno desde el panel de producción",
+        )
+    return payload.model_copy(update={"id_lote": lote.id_lote})
 
 
 def _obtener_o_crear_fruta(
@@ -403,6 +431,7 @@ def _guardar_lectura(session: Session, payload: PayloadIngesta) -> dict:
 
 @app.post("/api/v1/ingest/e1", status_code=status.HTTP_201_CREATED, tags=["Ingesta"])
 def ingest_e1(payload: E1Payload, session: Session = Depends(get_db)):
+    payload = _asignar_lote_activo(payload, session)
     return _guardar_lectura(session, payload)
 
 
@@ -424,16 +453,21 @@ def _imagen_a_dict(imagen: ImagenE1) -> dict:
     tags=["Ingesta"],
 )
 async def ingest_imagen_e1(
-    id_lote: str = Form(min_length=1, max_length=50),
     id_fruta: str = Form(min_length=1, max_length=100),
     imagen: UploadFile = File(...),
     session: Session = Depends(get_db),
 ):
+    lote = _lote_activo(session)
+    if lote is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="No hay un lote activo; inicia uno desde el panel de producción",
+        )
     fruta = session.get(Fruta, id_fruta)
-    if fruta is None or fruta.id_lote != id_lote:
+    if fruta is None or fruta.id_lote != lote.id_lote:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Registra primero la fruta E1 con este lote antes de subir la imagen",
+            detail="Registra primero la fruta E1 del lote activo antes de subir la imagen",
         )
 
     formato = IMAGE_FORMATS.get(imagen.content_type or "")
@@ -488,7 +522,7 @@ async def ingest_imagen_e1(
 
     registro = ImagenE1(
         id_imagen=id_imagen,
-        id_lote=id_lote,
+        id_lote=lote.id_lote,
         id_fruta=id_fruta,
         nombre_archivo=nombre_archivo,
         mime_type=imagen.content_type,
@@ -590,21 +624,25 @@ def consultar_comunicaciones(
 
 @app.post("/api/v1/ingest/e2", status_code=status.HTTP_201_CREATED, tags=["Ingesta"])
 def ingest_e2(payload: E2Payload, session: Session = Depends(get_db)):
+    payload = _asignar_lote_activo(session=session, payload=payload)
     return _guardar_lectura(session, payload)
 
 
 @app.post("/api/v1/ingest/e3", status_code=status.HTTP_201_CREATED, tags=["Ingesta"])
 def ingest_e3(payload: E3Payload, session: Session = Depends(get_db)):
+    payload = _asignar_lote_activo(session=session, payload=payload)
     return _guardar_lectura(session, payload)
 
 
 @app.post("/api/v1/ingest/e4", status_code=status.HTTP_201_CREATED, tags=["Ingesta"])
 def ingest_e4(payload: E4Payload, session: Session = Depends(get_db)):
+    payload = _asignar_lote_activo(session=session, payload=payload)
     return _guardar_lectura(session, payload)
 
 
 @app.post("/api/v1/ingest/e6", status_code=status.HTTP_201_CREATED, tags=["Ingesta"])
 def ingest_e6(payload: E6Payload, session: Session = Depends(get_db)):
+    payload = _asignar_lote_activo(session=session, payload=payload)
     return _guardar_lectura(session, payload)
 
 
@@ -655,6 +693,104 @@ def listar_lotes(session: Session = Depends(get_db)):
         }
         for lote in lotes
     ]
+
+
+@app.post("/api/v1/lotes", status_code=status.HTTP_201_CREATED, tags=["Producción"])
+def iniciar_nuevo_lote(session: Session = Depends(get_db)):
+    ahora = datetime.now(timezone.utc)
+    id_lote = (
+        f"LOTE-{ahora.strftime('%Y%m%d-%H%M%SZ')}-"
+        f"{uuid.uuid4().hex[:8].upper()}"
+    )
+    try:
+        session.execute(
+            update(Lote)
+            .where(Lote.estado == "activo")
+            .values(estado="finalizado")
+        )
+        lote = Lote(id_lote=id_lote, creado_en=ahora, estado="activo")
+        session.add(lote)
+        session.commit()
+    except SQLAlchemyError as error:
+        session.rollback()
+        logger.exception("No se pudo iniciar un nuevo lote")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No se pudo iniciar el nuevo lote",
+        ) from error
+    return {
+        "id_lote": lote.id_lote,
+        "creado_en": lote.creado_en,
+        "estado": lote.estado,
+        "total_frutas": 0,
+    }
+
+
+def _eliminar_archivos_imagenes() -> int:
+    if not IMAGE_E1_DIR.exists():
+        return 0
+
+    eliminadas = 0
+    errores = []
+    try:
+        for ruta in IMAGE_E1_DIR.iterdir():
+            if not ruta.is_file():
+                continue
+            try:
+                ruta.unlink()
+                eliminadas += 1
+            except OSError:
+                logger.exception("No se pudo eliminar el archivo de imagen %s", ruta)
+                errores.append(ruta.name)
+    except OSError as error:
+        logger.exception("No se pudo recorrer el directorio de imágenes de E1")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Se borraron los registros, pero no se pudieron revisar las fotos",
+        ) from error
+
+    if errores:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=(
+                f"Se borraron los registros, pero no se pudieron eliminar "
+                f"{len(errores)} archivos de imagen"
+            ),
+        )
+    return eliminadas
+
+
+@app.post("/api/v1/sistema/reiniciar", tags=["Sistema"])
+def reiniciar_datos_produccion(
+    solicitud: ReinicioRequest,
+    session: Session = Depends(get_db),
+):
+    if solicitud.confirmacion != "BORRAR":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="La confirmación debe ser exactamente BORRAR",
+        )
+    conteos = {}
+    try:
+        for modelo in (EventoCinta, Alerta, ImagenE1, Lectura, Fruta, Lote):
+            resultado = session.execute(delete(modelo))
+            conteos[modelo.__tablename__] = resultado.rowcount or 0
+        session.commit()
+    except SQLAlchemyError as error:
+        session.rollback()
+        logger.exception("No se pudieron borrar los registros de producción")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No se pudieron borrar los registros de producción",
+        ) from error
+
+    archivos_imagen_eliminados = _eliminar_archivos_imagenes()
+    return {
+        "status": "success",
+        "registros_eliminados": conteos,
+        "archivos_imagen_eliminados": archivos_imagen_eliminados,
+        "modelo_pronostico_conservado": True,
+    }
 
 
 @app.get("/api/v1/lotes/{id_lote}/frutas", tags=["Consultas"])

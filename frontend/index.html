@@ -237,6 +237,16 @@ button{font:inherit;color:inherit}
 .sim button{background:transparent;border:1px solid var(--rule);color:var(--muted);border-radius:6px;padding:.3rem .7rem;cursor:pointer;font-size:.9rem}
 .sim button:hover{border-color:var(--muted);color:var(--fg)}
 .sim button[aria-pressed=true]{border-color:var(--warn);color:var(--warn)}
+.system-grid>.lot-management{grid-column:1/-1}
+.lot-management[hidden]{display:none}
+.lot-summary{display:flex;flex-wrap:wrap;gap:.4rem 1rem;align-items:baseline}
+.lot-summary strong{font-size:1.15rem}
+.lot-actions{display:flex;flex-wrap:wrap;gap:.6rem}
+.lot-actions button{min-height:2.6rem;padding:.45rem .8rem;border:1px solid var(--rule);border-radius:7px;background:var(--panel);color:var(--fg);font:inherit;font-weight:700;cursor:pointer}
+.lot-actions button:hover{border-color:var(--papaya)}
+.lot-actions .danger-button{border-color:#9c312b;color:#8b211d}
+.lot-actions button:disabled{opacity:.6;cursor:wait}
+.lot-note{color:var(--muted);font-size:.92rem}
 
 /* ===== Paneles y visualización ===== */
 .screen{display:flex;flex-direction:column;gap:.9rem}
@@ -515,6 +525,17 @@ html.vertical .more>.sim{grid-column:1/-1}
               <button type="button" id="bE3" aria-pressed="false">Cortar señal de E3</button>
               <button type="button" id="bLow" aria-pressed="false">Bajar confianza de E2</button>
             </div>
+          </section>
+          <section class="panel lot-management" id="lotManagement" aria-labelledby="h-lot-management">
+            <header><h2 id="h-lot-management">Administración de producción</h2></header>
+            <div class="lot-summary"><span>Lote activo para las próximas ingestas:</span><strong id="activeLotId">Cargando…</strong></div>
+            <p class="lot-note">E5 asigna este lote automáticamente a los payloads recibidos de E1–E6 y a las fotos. Al iniciar otro lote, el anterior queda finalizado.</p>
+            <div class="lot-actions">
+              <button type="button" id="startLotBtn">Iniciar nuevo lote</button>
+              <button type="button" id="resetProductionBtn" class="danger-button">Reiniciar y borrar registros</button>
+            </div>
+            <p class="lot-note">El reinicio elimina todos los lotes, mandarinas, lecturas, alertas, eventos de cinta y archivos de fotos. Conserva la configuración y el modelo de pronóstico, que podría quedar desactualizado. Detén la cinta antes de reiniciar; las ingestas se rechazarán hasta iniciar otro lote.</p>
+            <p id="lotAdminStatus" role="status" aria-live="polite"></p>
           </section>
         </div>
       </section>
