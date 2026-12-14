@@ -58,11 +58,15 @@ a la red local y configurar el firewall; no exponer estos endpoints a Internet.
 
 | Campo | Tipo | Obligatorio | Notas |
 |---|---|---|---|
-| `id_lote` | texto | sí | Ejemplo: `LOTE-2026-11-A` |
+| `id_lote` | texto | sí | Ejemplo: `LOTE-2026-11-A`. E5 lo reemplaza por el lote activo al guardar la ingesta. |
 | `id_fruta` | texto | sí (excepto E6) | E1 lo asigna y las demás estaciones lo reutilizan. Debe ser único entre lotes. Ejemplo: `M-0001` |
 | `estacion` | `E1`, `E2`, `E3`, `E4` o `E6` | sí | Debe coincidir con la ruta |
 | `timestamp` | fecha ISO 8601 **con zona horaria** | sí | La pone la estación al medir. Ejemplo: `2026-11-25T10:15:30Z` |
 | `datos` | objeto | sí | Campos propios de cada estación (abajo) |
+
+El operador crea el lote activo desde el dashboard. E5 lo asigna a todas las
+ingestas y fotos aunque las estaciones envíen otro `id_lote`; si no hay lote
+activo, la API responde `409` y no guarda el mensaje.
 
 ## Campos de `datos` por estación
 

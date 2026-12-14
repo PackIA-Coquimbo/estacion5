@@ -107,6 +107,11 @@ def client(engine_prueba, db, monkeypatch):
 
     try:
         with TestClient(main.app) as cliente:
+            from app.models import Lote
+
+            with db() as session:
+                session.add(Lote(id_lote="LOTE-2026-11-A"))
+                session.commit()
             yield cliente
     finally:
         main.app.dependency_overrides.clear()

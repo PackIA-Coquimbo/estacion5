@@ -50,6 +50,35 @@
       .finally(function () { clearTimeout(timer); });
   }
 
+  function postJSON(url, body) {
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, TIMEOUT_MS);
+    var options = {
+      method: "POST",
+      signal: ctl.signal,
+      headers: { Accept: "application/json" }
+    };
+    if (body !== undefined) {
+      options.headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(body);
+    }
+    return fetch(url, options)
+      .then(function (res) {
+        return res.json().catch(function () { return null; }).then(function (data) {
+          if (!res.ok) {
+            throw new Error(data && data.detail ? data.detail : "La API respondió " + res.status + " en " + url);
+          }
+          if (data === null) throw new Error("La API no devolvió JSON en " + url);
+          return data;
+        });
+      })
+      .catch(function (err) {
+        if (err.name === "AbortError") throw new Error("La API no respondió en " + TIMEOUT_MS / 1000 + " s (" + url + ")");
+        throw err;
+      })
+      .finally(function () { clearTimeout(timer); });
+  }
+
   /* En modo mock se lee frontend/mock/<archivo>.json; en modo api, la ruta real. */
   function request(mockFile, path, query) {
     if (mode === "sim") return Promise.reject(new Error("Modo ?sim=1: el dashboard usa datos simulados"));
@@ -110,6 +139,14 @@
     getComunicaciones: function () {
       if (mode !== "api") return Promise.reject(new Error("Los logs requieren conexión con la API real"));
       return getJSON(base + "/api/v1/sistema/comunicaciones?limit=5");
+    },
+    iniciarNuevoLote: function () {
+      if (mode !== "api") return Promise.reject(new Error("La administración de lotes requiere la API real"));
+      return postJSON(base + "/api/v1/lotes");
+    },
+    reiniciarProduccion: function () {
+      if (mode !== "api") return Promise.reject(new Error("El reinicio requiere la API real"));
+      return postJSON(base + "/api/v1/sistema/reiniciar", { confirmacion: "BORRAR" });
     }
   };
 })();

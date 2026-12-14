@@ -313,7 +313,7 @@ function iniciarDashboardApi(){
   actualizar();
 }
 
-if(window.E5Api&&!window.E5Api.sim){
+if(window.E5Api&&!window.E5Api.sim&&document.getElementById("apiStatus")){
   iniciarDashboardApi();
   return;
 }
@@ -788,6 +788,8 @@ async function refreshLiveData(){
     ]);
     if(!Array.isArray(lotes))throw new Error("La respuesta de lotes no tiene el formato esperado");
     const lote=lotes[0]||null;
+    const loteActivo=lotes.find(item=>item.estado==="activo")||null;
+    $("activeLotId").textContent=loteActivo?loteActivo.id_lote:"Sin lote activo";
     const [metrics,fruitData]=lote
       ?await Promise.all([E5Api.getMetricas(lote.id_lote),E5Api.getFrutas({lote:lote.id_lote,limit:100})])
       :await Promise.all([E5Api.getMetricas(),Promise.resolve({frutas:[],total_frutas:0})]);
@@ -898,6 +900,38 @@ function loadCommunicationLogs(){
     status.textContent=`No se pudieron cargar los logs: ${error.message}`;
   });
 }
+async function startNewLot(){
+  if(!window.confirm("Se finalizará el lote activo y se creará otro. ¿Continuar?"))return;
+  const button=$("startLotBtn");
+  button.disabled=true;
+  $("lotAdminStatus").textContent="Iniciando nuevo lote…";
+  try{
+    const lote=await E5Api.iniciarNuevoLote();
+    await refreshLiveData();
+    $("lotAdminStatus").textContent=`Nuevo lote activo: ${lote.id_lote}.`;
+  }catch(error){
+    $("lotAdminStatus").textContent=`No se pudo iniciar el lote: ${error.message}`;
+  }finally{
+    button.disabled=false;
+  }
+}
+async function resetProduction(){
+  if(!window.confirm("Se eliminarán los registros de todos los lotes y los archivos de fotos. Esta acción no se puede deshacer. ¿Continuar?"))return;
+  if(window.prompt("Para confirmar, escribe BORRAR:")!=="BORRAR")return;
+  const button=$("resetProductionBtn");
+  button.disabled=true;
+  $("lotAdminStatus").textContent="Borrando registros y fotos…";
+  try{
+    const resultado=await E5Api.reiniciarProduccion();
+    await refreshLiveData();
+    const conteos=resultado.registros_eliminados;
+    $("lotAdminStatus").textContent=`Reinicio completado: ${conteos.lote} lotes, ${conteos.fruta} mandarinas, ${conteos.lectura} lecturas y ${resultado.archivos_imagen_eliminados} archivos de imagen eliminados. El modelo de pronóstico se conservó.`;
+  }catch(error){
+    $("lotAdminStatus").textContent=`No se pudo completar el reinicio: ${error.message}`;
+  }finally{
+    button.disabled=false;
+  }
+}
 const viewNames=["resumen","linea","produccion","calidad","trazabilidad","imagenes-e1","comunicaciones","alertas","sistema"];
 function showView(focusHeading){
   const requested=location.hash.slice(1);
@@ -932,6 +966,12 @@ $("hist").addEventListener("click",event=>{
 ["alertStation","alertSeverity"].forEach(id=>$(id).addEventListener("change",()=>render.alerts()));
 $("refreshE1Images").addEventListener("click",loadE1Images);
 $("refreshCommunicationLogs").addEventListener("click",loadCommunicationLogs);
+if(E5Api.mode==="api"){
+  $("startLotBtn").addEventListener("click",startNewLot);
+  $("resetProductionBtn").addEventListener("click",resetProduction);
+}else{
+  $("lotManagement").hidden=true;
+}
 
 /* ---------- controles de simulación ---------- */
 function failBelt(){if(!S.running)return;const ph=S.ph;const at=ph.t==="proc"?"E"+(ph.k+1):ph.t==="move"&&ph.to!=="exit"?"E"+(ph.to+1):"E4";

@@ -29,7 +29,11 @@ def cargado(client, contratos):
 
 
 def test_lotes_sin_datos(client):
-    assert client.get("/api/v1/lotes").json() == []
+    lotes = client.get("/api/v1/lotes").json()
+    assert len(lotes) == 1
+    assert lotes[0]["id_lote"] == LOTE
+    assert lotes[0]["estado"] == "activo"
+    assert lotes[0]["total_frutas"] == 0
 
 
 def test_lotes_devuelve_cantidad_de_mandarinas(cargado):

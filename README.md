@@ -12,6 +12,8 @@ sin `id_grupo` ni arreglos `frutas[]`. Los contratos JSON de
   `id_fruta` único y conserva los datos recibidos por E1–E4.
 - Cada POST se guarda como lectura cruda; los reintentos idénticos son
   idempotentes.
+- El panel de Sistema permite iniciar lotes automáticamente y borrar los
+  registros de producción y las fotos; las ingestas usan siempre el lote activo.
 - Consultas de lotes, mandarinas, métricas, alertas, cinta y estado de las
   estaciones.
 - El dashboard consulta la API por defecto y actualiza la operación cada 5 s;
@@ -39,6 +41,7 @@ indica los cambios necesarios; no se modificaron esos repositorios en esta rama.
 | GET | `/docs` | Especificación interactiva OpenAPI |
 | POST | `/api/v1/ingest/e1`, `/e2`, `/e3`, `/e4`, `/e6` | Ingresar una lectura |
 | GET | `/api/v1/lotes` | Lotes y cantidad de mandarinas |
+| POST | `/api/v1/lotes` | Finalizar el lote activo e iniciar otro con ID automático |
 | GET | `/api/v1/lotes/{id_lote}/frutas?limit=20` | Mandarinas recientes (1–100) |
 | GET | `/api/v1/frutas/{id_fruta}` | Trazabilidad E1–E4, salida y alertas |
 | GET | `/api/v1/metricas?lote={id_lote}` | Métricas generales o filtradas por lote |
@@ -46,6 +49,7 @@ indica los cambios necesarios; no se modificaron esos repositorios en esta rama.
 | PATCH | `/api/v1/alertas/{id_alerta}` | Resolver una alerta |
 | GET | `/api/v1/estaciones/estado` | Señal de estaciones y estado de E6 |
 | GET | `/api/v1/sistema` | CPU, RAM, temperatura y espacio del disco |
+| POST | `/api/v1/sistema/reiniciar` | Borrar los datos de producción y fotos con confirmación |
 | POST | `/api/v1/ingest/e1/imagen` | Cargar una imagen E1 por multipart después de la lectura JSON |
 | GET | `/api/v1/imagenes-e1` y `/api/v1/imagenes-e1/{id_imagen}` | Listar y descargar imágenes E1 |
 | GET | `/api/v1/sistema/comunicaciones` | Últimos cinco POST de ingesta; historial en memoria |
@@ -55,6 +59,13 @@ Una ingesta válida responde `201` e incluye `lectura_id` y `duplicado`. Si se
 reenvía exactamente el mismo payload, responde `201` con `duplicado: true`.
 Mensajes inválidos reciben `422`; un `id_fruta` asociado a otro lote recibe
 `409`. Reintentar el mismo JSON sin cambiar su timestamp permite deduplicarlo.
+La interfaz asigna automáticamente el lote activo a cada ingesta y foto,
+reemplazando el `id_lote` enviado por la estación. Sin lote activo, las ingestas
+responden `409`; inicia uno desde el panel de producción.
+
+El reinicio solicita confirmación y borra todos los lotes, mandarinas, lecturas,
+alertas, eventos de cinta y archivos de fotos. Conserva configuración y modelo
+de pronóstico; detén las estaciones antes de usarlo.
 
 ## Contratos de las estaciones
 
