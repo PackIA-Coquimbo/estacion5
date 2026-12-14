@@ -1,0 +1,490 @@
+{
+  "estacion": "E6",
+  "desde": "2026-11-25T10:06:54Z",
+  "hasta": "2026-11-25T10:16:54Z",
+  "resolucion_s": 10,
+  "ambiente": 310,
+  "margen": 237,
+  "puntos": [
+    {
+      "t": "2026-11-25T10:07:04Z",
+      "ldr": 620,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:07:14Z",
+      "ldr": 624,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:07:24Z",
+      "ldr": 628,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:07:34Z",
+      "ldr": 360,
+      "haz": false,
+      "vcc_mv": 5005,
+      "estado": "PARADA",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:07:44Z",
+      "ldr": 636,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:07:54Z",
+      "ldr": 620,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:08:04Z",
+      "ldr": 624,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:08:14Z",
+      "ldr": 628,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:08:24Z",
+      "ldr": 632,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:08:34Z",
+      "ldr": 636,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:08:44Z",
+      "ldr": 360,
+      "haz": false,
+      "vcc_mv": 5011,
+      "estado": "PARADA",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:08:54Z",
+      "ldr": 624,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:09:04Z",
+      "ldr": 628,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:09:14Z",
+      "ldr": 632,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:09:24Z",
+      "ldr": 636,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:09:34Z",
+      "ldr": 620,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:09:44Z",
+      "ldr": 624,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:09:54Z",
+      "ldr": 360,
+      "haz": false,
+      "vcc_mv": 5017,
+      "estado": "PARADA",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:10:04Z",
+      "ldr": 632,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:10:14Z",
+      "ldr": 636,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:10:24Z",
+      "ldr": 620,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:10:34Z",
+      "ldr": 624,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:10:44Z",
+      "ldr": 628,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:10:54Z",
+      "ldr": 632,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:11:04Z",
+      "ldr": 360,
+      "haz": false,
+      "vcc_mv": 5005,
+      "estado": "PARADA",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:11:14Z",
+      "ldr": 620,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:11:24Z",
+      "ldr": 624,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:11:34Z",
+      "ldr": 628,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:11:44Z",
+      "ldr": 632,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:11:54Z",
+      "ldr": 636,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:12:04Z",
+      "ldr": 620,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:12:14Z",
+      "ldr": 360,
+      "haz": false,
+      "vcc_mv": 5011,
+      "estado": "PARADA",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:12:24Z",
+      "ldr": 628,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:12:34Z",
+      "ldr": 632,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:12:44Z",
+      "ldr": 636,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:12:54Z",
+      "ldr": 620,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:13:04Z",
+      "ldr": 624,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:13:14Z",
+      "ldr": 628,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:13:24Z",
+      "ldr": 360,
+      "haz": false,
+      "vcc_mv": 5017,
+      "estado": "PARADA",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:13:34Z",
+      "ldr": 636,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:13:44Z",
+      "ldr": 620,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:13:54Z",
+      "ldr": 624,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:14:04Z",
+      "ldr": 628,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:14:14Z",
+      "ldr": 632,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:14:24Z",
+      "ldr": 636,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:14:34Z",
+      "ldr": 360,
+      "haz": false,
+      "vcc_mv": 5005,
+      "estado": "PARADA",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:14:44Z",
+      "ldr": 624,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:14:54Z",
+      "ldr": 628,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:15:04Z",
+      "ldr": 632,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:15:14Z",
+      "ldr": 636,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:15:24Z",
+      "ldr": 620,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:15:34Z",
+      "ldr": 624,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:15:44Z",
+      "ldr": 360,
+      "haz": false,
+      "vcc_mv": 5011,
+      "estado": "PARADA",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:15:54Z",
+      "ldr": 632,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:16:04Z",
+      "ldr": 636,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:16:14Z",
+      "ldr": 620,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:16:24Z",
+      "ldr": 624,
+      "haz": true,
+      "vcc_mv": 5017,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:16:34Z",
+      "ldr": 628,
+      "haz": true,
+      "vcc_mv": 5005,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:16:44Z",
+      "ldr": 632,
+      "haz": true,
+      "vcc_mv": 5011,
+      "estado": "AVANZANDO",
+      "salud": "OK"
+    },
+    {
+      "t": "2026-11-25T10:16:54Z",
+      "ldr": 360,
+      "haz": false,
+      "vcc_mv": 5017,
+      "estado": "PARADA",
+      "salud": "OK"
+    }
+  ]
+}

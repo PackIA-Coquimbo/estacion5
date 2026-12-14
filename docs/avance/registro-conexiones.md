@@ -165,7 +165,7 @@ Lo que se necesita para hacer la Fase 4 del plan ([sección 6 del plan](../plan/
 | E2 | Raspberry Pi (`pi-master`, usuario `icci`) | Sí | ⏳ | Router LAN 2 | `88:A2:9E:43:81:37` | `192.168.0.12` ✅ | ✅ (2026-12-11, en ambos sentidos) | ✅ (2026-12-04 y 2026-12-11, también con su programa real) |
 | E3 | Raspberry Pi | Sí | ⏳ | Router LAN 3 | Reservada en el router ⏳ anotar | `192.168.0.13` ✅ | ⏳ | ✅ (2026-12-04, desde la Raspberry de E3) |
 | E4 | Arduino por USB a un notebook puente ([detalle](../integracion/puente-e4-notebook.md)) | Sí, con adaptador USB a LAN | ⏳ | Switch | `9C:69:D3:9A:09:6C` (adaptador USB a LAN, "Ethernet 2") | `192.168.0.14` ✅ | ⏳ | ✅ (2026-12-04, desde el notebook de E4) |
-| E6 | Arduino | No (Arduino UNO sin red) | ⏳ | Switch | ⏳ | `192.168.0.16` | ⏳ | ⏳ |
+| E6 | Arduino | No (Arduino UNO sin red) | — | USB directo a la Pi (PR #32) | — | Sin IP | — | ⏳ |
 
 ### 8.2 Preguntas para cada estación
 
@@ -200,7 +200,7 @@ Las reglas de la Fase 5 del plan aplican igual: el cable del router va a un puer
 | Switch | Puertos para todas las estaciones | ✅ D-Link DES-1005A (llegó el 2026-12-04) |
 | 6 cables de red: E1, E2, E3, E4, E6 y router-switch, más 2 de repuesto | Conexiones de la sección 8.3; el largo sale de las distancias de 8.1 | ❌ Hoy hay 2, ambos en uso (WAN y Pi) |
 | Adaptador USB a LAN para el notebook de E4 | Conexión por cable de E4 | ⏳ Confirmar que está disponible |
-| Cómo se conecta E6 por cable: Ethernet Shield o módulo W5500 para el Arduino, o notebook puente como E4 | E6 no tiene puerto de red | ⏳ Decidir con E6 |
+| Cómo se conecta E6: Ethernet Shield o módulo W5500 para el Arduino, o notebook puente como E4 | E6 no tiene puerto de red | ✅ Resuelto: USB directo a la Pi con `tools/lector_e6.py` (PR #32); no usa cable de red ni IP |
 | Qué equipo usa E1, E2 y E3 y si tiene puerto RJ45 | Completar 8.1 | ✅ E1 notebook, E2 y E3 Raspberry Pi, todos con RJ45 |
 | Responsable y momento para conectar cada estación | Hacer los pasos 4.3 a 4.5 del plan con cada una | ⏳ Acordar |
 

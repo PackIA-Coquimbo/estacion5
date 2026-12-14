@@ -18,8 +18,10 @@
  *                      alertas_ultima_hora, por_categoria:{ <categoria>: n } }
  *   getAlertas    -> { alertas:[{ id, severidad, estacion, mensaje, id_fruta, creada_en, resuelta }] }
  *   getEstaciones -> { id_lote, ahora, estaciones:[{ estacion, estado, ultima_lectura, id_fruta, severidad_ultima,
- *                      (solo E6) estado_cinta, falla_mecanica_detectada }] }
+ *                      (solo E6) estado_cinta, falla_mecanica_detectada, lectura_ldr, arduino:{ conexion, salud } }] }
  *   getFruta      -> { id_lote, id_fruta, estado, ingreso, salida, e1:{...}, e2:{...}, e3:{...}, e4:{...}, alertas }
+ *   getDiagnosticoE6 -> { conexion, salud, ultimo_latido_en, latidos_perdidos, reinicios, hb:{...latido HB v1}, eventos:[...] }
+ *   getHistorialE6   -> { ambiente, margen, resolucion_s, puntos:[{ t, ldr, haz, vcc_mv, estado, salud }] }
  *
  * Valores cerrados: estado de mandarina = ok | anomalia | rechazo | proceso; severidad = info | alerta | falla;
  * estado de estación = ok | sin_senal | falla; tamano = pequeno | mediano | grande.
@@ -123,6 +125,14 @@
     /* Recursos del equipo que hospeda E5. */
     getSistema: function () {
       return request("sistema", "/api/v1/sistema");
+    },
+    /* Latido del Arduino de E6 (heartbeat HB v1), conexión y eventos recientes. */
+    getDiagnosticoE6: function () {
+      return request("diagnostico-e6", "/api/v1/diagnostico/e6");
+    },
+    /* Serie del sensor LDR y la tensión de E6: a 1 s hasta 10 minutos, a 10 s hasta 24 h. */
+    getHistorialE6: function (minutos) {
+      return request("diagnostico-e6-historial", "/api/v1/diagnostico/e6/historial", { minutos: minutos || 10 });
     },
     /* Pronóstico entrenado; puede devolver 503 mientras no exista un modelo. */
     getPredicciones: function () {

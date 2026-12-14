@@ -25,6 +25,25 @@ específicos del TP-Link Archer y el despliegue de la Raspberry Pi están en el
 
 Respuesta esperada: **201** si el mensaje es válido y **422** si falta un campo, un valor está fuera de rango o `estacion` no coincide con la ruta.
 
+### Diagnóstico del Arduino de E6 (canal aparte)
+
+Además del estado de la cinta, el Arduino de E6 envía por USB un latido
+(heartbeat `HB` v1, repo estacion6 commit `d5c8142`) cada 1 s. El lector de la
+Pi lo reenvía a `POST /api/v1/diagnostico/e6` con el formato de
+[E6-diagnostico.json](E6-diagnostico.json). No es un mensaje de producción: no
+lleva `id_lote` ni `timestamp` (la hora la pone E5 al recibir), no crea
+lecturas y el reinicio de producción no lo borra.
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `estacion` | `"E6"` | |
+| `enlace` | `ok`, `sin_heartbeat`, `puerto_no_encontrado`, `puerto_ocupado` | Estado del USB visto por el lector. Solo `ok` trae `hb` |
+| `latidos_perdidos`, `reinicios` | entero ≥ 0 | Contados por el lector desde que arrancó |
+| `hb` | objeto o `null` | Los 16 campos del latido más `version: 1`. Rangos: `pwm` 0–255, `ldr`/`ambiente`/`margen` 0–1023, `vcc_mv` 0–10000, `ram_libre` 0–4096; `salud` = `OK`, `ALERTA` o `FALLA` |
+
+El detalle de cada campo del latido está en el README de estacion6 y en
+[`../integracion/lector-e6.md`](../integracion/lector-e6.md).
+
 La carga de imagen de E1 es una solicitud multipart aparte y no cambia el
 contrato JSON de E1; su orden, límites y endpoint están descritos más abajo.
 

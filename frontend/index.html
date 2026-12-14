@@ -99,6 +99,30 @@ button{font:inherit;color:inherit}
 .production-grid .kpi,.quality-grid .kpi{min-height:12rem}
 .system-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .system-grid>.sim{grid-column:1/-1}
+/* Panel del Arduino de E6 en Sistema y diagnóstico */
+.e6diag{grid-row:span 2}
+.e6diag .health{grid-template-columns:repeat(auto-fit,minmax(16rem,1fr))}
+.e6diag .health b{white-space:normal;text-align:right}
+.kv a{color:inherit;text-decoration-color:var(--off)}
+.e6diag.stale .health b,.e6diag.stale .e6d-counts b{color:var(--faint)}
+.e6d-status{display:flex;flex-direction:column;gap:.2rem;padding:.6rem .8rem;border-radius:8px;background:var(--panel-2);box-shadow:inset 4px 0 0 var(--off)}
+.e6diag[data-salud=ok] .e6d-status{box-shadow:inset 4px 0 0 var(--ok)}
+.e6diag[data-salud=alerta] .e6d-status{box-shadow:inset 4px 0 0 var(--warn)}
+.e6diag[data-salud=falla] .e6d-status{box-shadow:inset 4px 0 0 var(--bad)}
+.e6d-main{display:flex;align-items:center;gap:.55rem;font-size:1.3rem}
+.e6d-sub{color:var(--muted)}
+.e6d-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
+.e6d-counts div{display:flex;flex-direction:column;border-top:1px solid var(--rule);padding-top:.35rem}
+.e6d-counts b{font-size:1.4rem;font-stretch:var(--narrow)}
+.e6d-counts span{color:var(--muted);font-size:.85rem}
+.e6d-chart{margin:0}
+.e6d-chart svg{width:100%;height:9rem;display:block;background:var(--panel-2);border-radius:6px}
+.e6d-band{fill:var(--off);opacity:.45}
+.e6d-amb{stroke:var(--muted);stroke-width:1;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+.e6d-ldr{fill:none;stroke:var(--papaya);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.e6d-title{font-size:.95rem;font-weight:600;color:var(--muted);margin:0}
+.alerts.e6d-events{max-height:14rem;overflow:auto}
+@media (max-width:800px){.e6d-counts{grid-template-columns:repeat(2,minmax(0,1fr))}.e6diag{grid-row:auto}}
 .image-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:1rem}
 .image-card{min-width:0;background:var(--panel);border:1px solid var(--rule);border-radius:var(--r);overflow:hidden}
 .image-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#12202a}
@@ -516,6 +540,15 @@ html.vertical .more>.sim{grid-column:1/-1}
         <header class="page-heading"><div><h1 id="title-sistema" tabindex="-1">Sistema y diagnóstico</h1><p>Salud del equipo y señales recibidas desde las estaciones.</p></div></header>
         <div class="system-grid">
           <section class="panel" aria-labelledby="h-sys"><header><h2 id="h-sys">Equipo Raspberry Pi 5</h2><small id="uptime"></small></header><div class="health" id="health"></div></section>
+          <section class="panel e6diag" id="e6Diag" aria-labelledby="h-e6diag">
+            <header><h2 id="h-e6diag">Estación 6 · Arduino UNO</h2><small id="e6DiagLatido">Consultando…</small></header>
+            <div class="e6d-status" id="e6DiagStatus" role="status" aria-live="polite"></div>
+            <div class="health" id="e6DiagComp"></div>
+            <div class="e6d-counts" id="e6DiagCounts"></div>
+            <figure class="e6d-chart"><svg id="e6DiagChart" viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Lectura del sensor LDR de E6 en los últimos 10 minutos"></svg><figcaption class="s" id="e6DiagChartNote"></figcaption></figure>
+            <h3 class="e6d-title">Eventos recientes</h3>
+            <ul class="alerts e6d-events" id="e6DiagEvents"></ul>
+          </section>
           <div class="kpi"><h2>Tiempo por etapa</h2><div class="seq" id="seq"></div><div class="s" id="seqS"></div></div>
           <section class="panel sim" aria-label="Controles de simulación">
             <header><h2>Entorno de demostración</h2></header>
@@ -546,6 +579,7 @@ html.vertical .more>.sim{grid-column:1/-1}
 <script src="sim.js"></script>
 <script src="api.js"></script>
 <script src="app.js"></script>
+<script src="diagnostico-e6.js"></script>
 
 </body>
 </html>

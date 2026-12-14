@@ -42,6 +42,7 @@ from app.config import (
     VENTANA_CONFIANZA,
 )
 from app.db import DATABASE_PATH, SessionLocal, crear_tablas, get_db
+from app.diagnostico import MONITOR_E6, alertas_de
 from app.models import Alerta, EventoCinta, Fruta, ImagenE1, Lectura, Lote
 from app.reglas import AlertaEvaluada, evaluar, evaluar_sin_senal
 from app.schemas import (
@@ -49,6 +50,7 @@ from app.schemas import (
     E2Payload,
     E3Payload,
     E4Payload,
+    DiagnosticoE6,
     E6Payload,
     ReinicioRequest,
 )
@@ -282,6 +284,17 @@ def _registrar_alertas_sin_senal(session: Session) -> None:
         _registrar_alertas(session, id_lote, [alerta])
 
 
+def _registrar_alertas_diagnostico(session: Session, eventos) -> None:
+    """Las alertas del diagnóstico de E6 van al lote activo; sin lote, solo
+    queda el evento en el panel de diagnóstico."""
+    alertas = alertas_de(eventos)
+    if not alertas:
+        return
+    lote = _lote_activo(session)
+    if lote is not None:
+        _registrar_alertas(session, lote.id_lote, alertas)
+
+
 def _evaluar_y_registrar_alertas(
     session: Session, payload: PayloadIngesta, payload_hash: str
 ) -> None:
@@ -329,6 +342,10 @@ def _revisar_senales() -> None:
     with SessionLocal() as session:
         try:
             _registrar_alertas_sin_senal(session)
+            _registrar_alertas_diagnostico(
+                session,
+                MONITOR_E6.revisar_lector(session, datetime.now(timezone.utc)),
+            )
             session.commit()
         except SQLAlchemyError:
             session.rollback()
@@ -1063,8 +1080,57 @@ def obtener_estado_estaciones(session: Session = Depends(get_db)):
                 entrada["estado"] = "falla"
             if evento_cinta is not None:
                 entrada["id_fruta"] = evento_cinta.id_fruta_en_cinta
+            conexion_arduino = MONITOR_E6.conexion(ahora)
+            entrada["arduino"] = {
+                "conexion": conexion_arduino,
+                "salud": (
+                    MONITOR_E6.ultimo_hb.salud
+                    if conexion_arduino == "conectado" and MONITOR_E6.ultimo_hb
+                    else None
+                ),
+            }
         estado.append(entrada)
     return {"id_lote": id_lote, "ahora": ahora, "estaciones": estado}
+
+
+@app.post(
+    "/api/v1/diagnostico/e6",
+    status_code=status.HTTP_201_CREATED,
+    tags=["Diagnóstico"],
+)
+def recibir_diagnostico_e6(
+    diagnostico: DiagnosticoE6, session: Session = Depends(get_db)
+):
+    """Latido del Arduino de E6 (o estado del USB), enviado por el lector cada 1 s."""
+    ahora = datetime.now(timezone.utc)
+    try:
+        eventos = MONITOR_E6.registrar(session, diagnostico, ahora)
+        _registrar_alertas_diagnostico(session, eventos)
+        session.commit()
+    except SQLAlchemyError:
+        session.rollback()
+        logger.exception("No se pudo guardar el diagnóstico de E6")
+        raise
+    return {
+        "status": "success",
+        "conexion": MONITOR_E6.conexion(ahora),
+        "eventos": [evento.tipo for evento in eventos],
+    }
+
+
+@app.get("/api/v1/diagnostico/e6", tags=["Diagnóstico"])
+def obtener_diagnostico_e6(session: Session = Depends(get_db)):
+    """Último latido, conexión, contadores del lector y eventos recientes de E6."""
+    return MONITOR_E6.estado(session, datetime.now(timezone.utc))
+
+
+@app.get("/api/v1/diagnostico/e6/historial", tags=["Diagnóstico"])
+def obtener_historial_diagnostico_e6(
+    minutos: int = Query(default=10, ge=1, le=1440),
+    session: Session = Depends(get_db),
+):
+    """Serie de LDR, haz y tensión: a 1 s hasta 10 min; a 10 s hasta 24 h."""
+    return MONITOR_E6.historial(session, minutos, datetime.now(timezone.utc))
 
 
 @app.get("/api/v1/sistema", tags=["Sistema"])
