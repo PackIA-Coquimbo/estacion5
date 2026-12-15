@@ -100,6 +100,16 @@
     sim: mode === "sim",
     base: base,
 
+    /* Avisos en vivo (SSE): alCambiar() en cada dato nuevo, alEstado(true|false) al conectar o cortarse.
+       El navegador se reconecta solo. */
+    escucharCambios: function (alCambiar, alEstado) {
+      if (mode !== "api" || !window.EventSource) return null;
+      var fuente = new EventSource(base + "/api/v1/eventos");
+      fuente.onopen = function () { alEstado(true); };
+      fuente.onerror = function () { alEstado(false); };
+      fuente.addEventListener("cambio", alCambiar);
+      return fuente;
+    },
     /* Lotes disponibles, ordenados desde el más reciente por la API. */
     getLotes: function () {
       return request("lotes", "/api/v1/lotes");
