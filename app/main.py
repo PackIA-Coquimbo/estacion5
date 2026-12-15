@@ -52,10 +52,12 @@ from app.diagnostico import MONITOR_E6, alertas_de
 from app.models import (
     Alerta,
     EventoCinta,
+    EventoDiagnostico,
     Fruta,
     ImagenE1,
     Lectura,
     Lote,
+    MuestraDiagnosticoE6,
     PrediccionLote,
 )
 from app.prediccion import (
@@ -1490,17 +1492,59 @@ def obtener_estado_sistema():
     }
 
 
-# Avisos en vivo para el dashboard (SSE). Cada commit cambia la versión y las
-# conexiones abiertas lo notan; el dato se sigue leyendo con las consultas GET.
+# Avisos en vivo para el dashboard (SSE). Un commit que cambia datos que muestra
+# el dashboard sube la versión y las conexiones abiertas lo notan; el dato se
+# sigue leyendo con las consultas GET.
+#
+# No avisan:
+# - los commits sin cambios (el monitor de señales hace uno cada 5 s);
+# - los que solo tocan las tablas del diagnóstico de E6. El lector envía un
+#   latido por segundo y el panel del Arduino ya consulta su propia ruta: si
+#   avisaran, el dashboard completo se recargaría cada segundo sin producción.
+#
+# Si el diagnóstico crea una alerta (desconexión, reinicio), sí se avisa.
 INTERVALO_EVENTOS = 0.2
 SEGUNDOS_LATIDO_EVENTOS = 15
+TABLAS_SIN_AVISO = frozenset(
+    {MuestraDiagnosticoE6.__tablename__, EventoDiagnostico.__tablename__}
+)
+_CLAVE_CAMBIO = "e5_cambio_visible"
 _version_datos = 0
 
 
+def _tabla_visible(nombre: str | None) -> bool:
+    # Una tabla que no se reconoce cuenta como cambio: mejor avisar de más
+    return nombre not in TABLAS_SIN_AVISO
+
+
+@event.listens_for(Session, "after_flush")
+def _anotar_cambios_flush(session, _contexto):
+    for objeto in (*session.new, *session.dirty, *session.deleted):
+        if _tabla_visible(getattr(objeto, "__tablename__", None)):
+            session.info[_CLAVE_CAMBIO] = True
+            return
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _anotar_cambios_sentencia(estado):
+    # INSERT, UPDATE y DELETE escritos como sentencia (ingesta, limpiezas, reinicio)
+    if not (estado.is_insert or estado.is_update or estado.is_delete):
+        return
+    tabla = getattr(estado.statement, "table", None)
+    if _tabla_visible(getattr(tabla, "name", None)):
+        estado.session.info[_CLAVE_CAMBIO] = True
+
+
 @event.listens_for(Session, "after_commit")
-def _marcar_cambio(_session):
+def _marcar_cambio(session):
     global _version_datos
-    _version_datos += 1
+    if session.info.pop(_CLAVE_CAMBIO, False):
+        _version_datos += 1
+
+
+@event.listens_for(Session, "after_rollback")
+def _descartar_cambio(session):
+    session.info.pop(_CLAVE_CAMBIO, None)
 
 
 async def _flujo_eventos():
