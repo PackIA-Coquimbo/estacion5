@@ -1,6 +1,14 @@
-from typing import Literal
+import json
+from typing import Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 
 class PayloadModel(BaseModel):
@@ -125,3 +133,42 @@ class DiagnosticoE6(PayloadModel):
         if self.enlace != "ok" and self.hb is not None:
             raise ValueError("Sin enlace no se envía 'hb'")
         return self
+
+
+MAX_DETALLE_ERROR_BYTES = 4096
+
+
+class ErrorE1(PayloadModel):
+    """Error de E1 que no llega como lectura de una mandarina
+    (docs/formato_datos/E1-error.json).
+
+    Lo envía E1 a POST /api/v1/ingest/e1/error: una cámara que no abre, una
+    captura incompleta o con error, o una entrega que falló. `id_lote` e
+    `id_fruta` son opcionales porque un error de cámara no es de una mandarina.
+    """
+
+    id_lote: str | None = Field(default=None, min_length=1, max_length=50)
+    id_fruta: str | None = Field(default=None, min_length=1, max_length=100)
+    estacion: Literal["E1"]
+    timestamp: AwareDatetime
+    tipo: Literal[
+        "camara_no_disponible",
+        "captura_incompleta",
+        "captura_error",
+        "entrega_fallida",
+        "otro",
+    ]
+    severidad: Literal["info", "alerta", "falla"] = "alerta"
+    mensaje: str = Field(..., min_length=1, max_length=300)
+    detalle: dict[str, Any] | None = None
+
+    @field_validator("detalle")
+    @classmethod
+    def _detalle_acotado(cls, valor: dict[str, Any] | None) -> dict[str, Any] | None:
+        if valor is not None:
+            tamano = len(json.dumps(valor, ensure_ascii=False).encode("utf-8"))
+            if tamano > MAX_DETALLE_ERROR_BYTES:
+                raise ValueError(
+                    f"detalle no puede superar {MAX_DETALLE_ERROR_BYTES} bytes en JSON"
+                )
+        return valor

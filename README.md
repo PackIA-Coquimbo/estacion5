@@ -57,6 +57,8 @@ indica los cambios necesarios; no se modificaron esos repositorios en esta rama.
 | GET | `/api/v1/diagnostico/e6/historial?minutos=10` | Serie del LDR y la tensión de E6 (1 s hasta 10 min; 10 s hasta 24 h) |
 | POST | `/api/v1/sistema/reiniciar` | Borrar los datos de producción y fotos con confirmación |
 | POST | `/api/v1/ingest/e1/imagen` | Cargar una imagen E1 por multipart después de la lectura JSON |
+| POST | `/api/v1/ingest/e1/error` | Informar un error de E1 (cámara, captura incompleta o con error, entrega fallida) |
+| GET | `/api/v1/errores?estacion=E1` | Errores informados por las estaciones |
 | GET | `/api/v1/imagenes-e1` y `/api/v1/imagenes-e1/{id_imagen}` | Listar y descargar imágenes E1 |
 | GET | `/api/v1/sistema/comunicaciones` | Últimos cinco POST de ingesta; historial en memoria |
 | GET | `/api/v1/predicciones` | Último análisis de IA: pronóstico del próximo lote, clasificador por mandarina y exactitud en vivo |

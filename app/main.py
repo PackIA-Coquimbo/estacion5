@@ -52,6 +52,7 @@ from app.diagnostico import MONITOR_E6, alertas_de
 from app.models import (
     Alerta,
     EventoCinta,
+    ErrorEstacion,
     EventoDiagnostico,
     Fruta,
     ImagenE1,
@@ -76,6 +77,7 @@ from app.schemas import (
     E3Payload,
     E4Payload,
     DiagnosticoE6,
+    ErrorE1,
     E6Payload,
     ReinicioRequest,
 )
@@ -719,6 +721,119 @@ def ingest_e1(payload: E1Payload, session: Session = Depends(get_db)):
     return _guardar_lectura(session, payload)
 
 
+TIPOS_ERROR_E1 = {
+    "camara_no_disponible": "Cámara no disponible",
+    "captura_incompleta": "Captura incompleta",
+    "captura_error": "Error de captura",
+    "entrega_fallida": "Entrega fallida",
+    "otro": "Error",
+}
+
+
+def _error_a_dict(error: ErrorEstacion) -> dict:
+    return {
+        "id": error.id,
+        "estacion": error.estacion,
+        "id_lote": error.id_lote,
+        "id_fruta": error.id_fruta,
+        "tipo": error.tipo,
+        "severidad": error.severidad,
+        "mensaje": error.mensaje,
+        "detalle": error.detalle,
+        "timestamp": error.ts_estacion,
+        "recibido_en": error.recibido_en,
+    }
+
+
+@app.post(
+    "/api/v1/ingest/e1/error",
+    status_code=status.HTTP_201_CREATED,
+    tags=["Ingesta"],
+)
+def ingest_error_e1(error: ErrorE1, session: Session = Depends(get_db)):
+    """Error de E1 que no llega como lectura de una mandarina: cámara que no
+    abre, captura incompleta o con error, o entrega fallida.
+
+    Se guarda siempre, aunque no haya lote activo. Si hay un lote (el de la
+    mandarina, si ya existe, o el activo), además queda como alerta en el
+    dashboard. Reenviar el mismo error no lo duplica."""
+    datos = error.model_dump(mode="json")
+    json_canonico = json.dumps(
+        datos, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    )
+    payload_hash = hashlib.sha256(json_canonico.encode("utf-8")).hexdigest()
+    existente = session.scalar(
+        select(ErrorEstacion).where(ErrorEstacion.payload_hash == payload_hash)
+    )
+    if existente is not None:
+        return {**_error_a_dict(existente), "duplicado": True}
+
+    # El lote lo decide E5, como en la ingesta: el de la mandarina si ya existe
+    fruta = session.get(Fruta, error.id_fruta) if error.id_fruta else None
+    lote = _lote_activo(session)
+    id_lote = fruta.id_lote if fruta is not None else (lote.id_lote if lote else None)
+
+    registro = ErrorEstacion(
+        estacion="E1",
+        id_lote=id_lote,
+        id_fruta=error.id_fruta,
+        tipo=error.tipo,
+        severidad=error.severidad,
+        mensaje=error.mensaje,
+        detalle=error.detalle,
+        ts_estacion=error.timestamp,
+        payload_hash=payload_hash,
+    )
+    try:
+        session.add(registro)
+        if id_lote is not None:
+            _registrar_alertas(
+                session,
+                id_lote,
+                [
+                    AlertaEvaluada(
+                        f"e1_{error.tipo}",
+                        "E1",
+                        error.severidad,
+                        f"{TIPOS_ERROR_E1[error.tipo]}: {error.mensaje}"[:300],
+                        error.id_fruta,
+                    )
+                ],
+            )
+        session.commit()
+    except IntegrityError:
+        # Dos envíos iguales a la vez: el otro ya lo guardó
+        session.rollback()
+        existente = session.scalar(
+            select(ErrorEstacion).where(ErrorEstacion.payload_hash == payload_hash)
+        )
+        if existente is None:
+            raise
+        return {**_error_a_dict(existente), "duplicado": True}
+    except SQLAlchemyError:
+        session.rollback()
+        logger.exception("No se pudo guardar un error de E1")
+        raise
+    return {**_error_a_dict(registro), "duplicado": False, "alerta": id_lote is not None}
+
+
+@app.get("/api/v1/errores", tags=["Consultas"])
+def listar_errores(
+    estacion: str | None = Query(default=None, pattern="^E[1-6]$"),
+    limit: int = Query(default=50, ge=1, le=500),
+    session: Session = Depends(get_db),
+):
+    """Errores informados por las estaciones, del más reciente al más antiguo."""
+    consulta = select(ErrorEstacion)
+    if estacion is not None:
+        consulta = consulta.where(ErrorEstacion.estacion == estacion)
+    errores = session.scalars(
+        consulta.order_by(ErrorEstacion.recibido_en.desc(), ErrorEstacion.id.desc())
+        .limit(limit)
+    ).all()
+    return {"errores": [_error_a_dict(e) for e in errores]}
+
+
 def _imagen_a_dict(imagen: ImagenE1) -> dict:
     return {
         "id_imagen": imagen.id_imagen,
@@ -1111,7 +1226,14 @@ def reiniciar_datos_produccion(
     conteos = {}
     try:
         for modelo in (
-            PrediccionLote, EventoCinta, Alerta, ImagenE1, Lectura, Fruta, Lote
+            PrediccionLote,
+            ErrorEstacion,
+            EventoCinta,
+            Alerta,
+            ImagenE1,
+            Lectura,
+            Fruta,
+            Lote,
         ):
             resultado = session.execute(delete(modelo))
             conteos[modelo.__tablename__] = resultado.rowcount or 0

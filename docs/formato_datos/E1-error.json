@@ -1,0 +1,14 @@
+{
+  "id_lote": "LOTE-2026-11-A",
+  "id_fruta": "M-0001",
+  "estacion": "E1",
+  "timestamp": "2026-11-25T10:15:32Z",
+  "tipo": "captura_incompleta",
+  "severidad": "alerta",
+  "mensaje": "La cámara cam2 no entregó una vista válida antes del plazo",
+  "detalle": {
+    "id_captura": "cap-000123",
+    "camaras_faltantes": ["cam2"],
+    "motivos": {"cam2": {"plazo_excedido": 1}}
+  }
+}

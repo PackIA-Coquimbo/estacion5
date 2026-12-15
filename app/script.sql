@@ -63,6 +63,24 @@ CREATE TABLE IF NOT EXISTS evento_cinta (
     ts DATETIME NOT NULL
 );
 
+-- Errores informados por las estaciones fuera de las lecturas (E1 por ahora)
+CREATE TABLE IF NOT EXISTS error_estacion (
+    id INTEGER PRIMARY KEY,
+    estacion VARCHAR(2) NOT NULL,
+    id_lote VARCHAR(50),
+    id_fruta VARCHAR(100),
+    tipo VARCHAR(40) NOT NULL,
+    severidad VARCHAR(10) NOT NULL,
+    mensaje VARCHAR(300) NOT NULL,
+    detalle JSON,
+    ts_estacion DATETIME NOT NULL,
+    recibido_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    payload_hash VARCHAR(64) NOT NULL UNIQUE
+);
+
+CREATE INDEX IF NOT EXISTS ix_error_estacion_recibido
+    ON error_estacion(estacion, recibido_en);
+
 -- IA predictiva: un análisis por lote finalizado (docs/plan/plan-ia-predictiva.md)
 CREATE TABLE IF NOT EXISTS prediccion_lote (
     id INTEGER PRIMARY KEY,

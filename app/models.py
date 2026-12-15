@@ -227,6 +227,35 @@ class PrediccionLote(Base):
     resultado: Mapped[dict | None] = mapped_column(JSON)
 
 
+
+class ErrorEstacion(Base):
+    """Errores que una estación informa fuera de las lecturas por mandarina
+    (por ahora E1: POST /api/v1/ingest/e1/error).
+
+    Se guardan siempre, aunque no haya lote activo; con lote, además se crea
+    una alerta. `id_lote` es el lote al que se asoció, o null."""
+
+    __tablename__ = "error_estacion"
+    __table_args__ = (
+        UniqueConstraint("payload_hash", name="uq_error_estacion_payload_hash"),
+        Index("ix_error_estacion_recibido", "estacion", "recibido_en"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    estacion: Mapped[str] = mapped_column(String(2), nullable=False)
+    id_lote: Mapped[str | None] = mapped_column(String(50))
+    id_fruta: Mapped[str | None] = mapped_column(String(100))
+    tipo: Mapped[str] = mapped_column(String(40), nullable=False)
+    severidad: Mapped[str] = mapped_column(String(10), nullable=False)
+    mensaje: Mapped[str] = mapped_column(String(300), nullable=False)
+    detalle: Mapped[dict | None] = mapped_column(JSON)
+    ts_estacion: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    recibido_en: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=ahora_utc, nullable=False
+    )
+    payload_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
 class MuestraDiagnosticoE6(Base):
     """Historial reducido del latido de E6: una fila cada 10 s o al cambiar
     enlace, estado o salud. Se conserva 24 h y no se borra al reiniciar la
