@@ -290,3 +290,10 @@ Según `docs/plan/rol-c-dashboard.md`:
 - E2 puede informar `descartada: true` cuando su servo saca la naranja de la cinta. El dashboard la muestra como **«Descartada en E2»** en la columna Categoría del historial, «Rechazo (descartada en E2)» y «Descarte en E2: Sí» en su detalle, y «Servo: Descartada» en la tarjeta de E2 en la línea.
 - El indicador de rechazo (Resumen y Calidad) cuenta las rechazadas por E4 más las descartadas por E2, sobre las mandarinas terminadas: por ejemplo «1 de 3 mandarinas terminadas · 1 descartada en E2». La mezcla por categoría sigue siendo solo la de E4.
 - Verificado con Chrome sin ventana contra la API local. No se probó con E2 real: falta que E2 envíe el campo (`docs/integracion/integracion-e2.md`).
+
+### 9.5 Las descartadas por E2 se retiran de Línea y estaciones (15 de diciembre de 2026)
+
+- Cuando E2 informa `descartada: true`, la mandarina se ve marcada en **Línea y estaciones** durante 8 s: la tarjeta de E2 dice «Servo: Descartada: sale de la línea», el recuadro de la mandarina en curso dice «Descartada por el servo de E2» y en la cinta aparece tachada, sin avanzar. En el último 0,6 s se desvanece y luego se retira: la tarjeta de E2 queda «Esperando la siguiente mandarina» y la mandarina sale de la cinta y del recuadro en curso.
+- Solo se retira de esta vista: sigue en **Trazabilidad** («Descartada en E2 · Rechazada») y en el % de rechazo. Si después llega una lectura de E3 o E4 (el servo no la sacó), se muestra como cualquier otra mandarina.
+- Los 8 s se cuentan desde la lectura de E2 con la hora del servidor; al abrir el dashboard, una descartada antigua ya aparece retirada.
+- Verificado con Chrome sin ventana contra la API local: marcada a los 3 s, desvaneciéndose a los 7,7 s y retirada a los 10 s; Trazabilidad la conserva. No se probó en el monitor de la Pi ni con E2 real.

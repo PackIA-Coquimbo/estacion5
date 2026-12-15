@@ -314,7 +314,10 @@ button{font:inherit;color:inherit}
 .pill{max-width:100%;justify-self:start;font-size:.95rem;font-weight:700;font-stretch:var(--narrow);padding:.1rem .6rem;border-radius:999px;background:var(--panel-2);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card[data-s=activo] .pill{background:var(--ok);color:#fff}
 .card[data-s=sinsenal] .pill,.card[data-s=falla] .pill{background:var(--bad);color:#fff}
-.card .bd{flex:1;min-height:0;overflow:hidden}
+.card .bd{flex:1;min-height:0;overflow:hidden;transition:opacity .6s ease}
+/* Mandarina descartada por E2: se ve marcada unos segundos y se desvanece de la línea */
+.card .bd.desvanece{opacity:0}
+.kv b.descarte{color:var(--bad)}
 .kv{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:.4rem .45rem;font-size:1.05rem;align-content:start}
 .kv span{min-width:0;color:var(--muted);overflow-wrap:anywhere}
 .kv b{min-width:0;font-stretch:var(--narrow);font-weight:700;text-align:right;overflow-wrap:anywhere}
@@ -346,6 +349,8 @@ button{font:inherit;color:inherit}
 .beltrow.andando .tex{animation:cinta .4s linear infinite}
 @keyframes cinta{to{transform:translateX(28px)}}
 .fg .fs i.bad{filter:drop-shadow(0 0 2px var(--bad)) drop-shadow(0 0 2px var(--bad))}
+.fg.descartada .id{color:var(--bad);text-decoration:line-through}
+.fg.descartada .fs i{filter:grayscale(.6) drop-shadow(0 0 2px var(--bad)) drop-shadow(0 0 2px var(--bad))}
 
 /* Mandarina en curso (bajo E5 y E6) */
 .gnow{grid-column:5/7;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:1rem;row-gap:.3rem;align-items:center;background:var(--panel-2);border-radius:12px;padding:.7rem 1rem}
@@ -415,7 +420,7 @@ button{font:inherit;color:inherit}
 }
 @media (prefers-reduced-motion:reduce){
   .beacon.on .lamp,.beltrow.andando .tex{animation:none}
-  .card,.fg.viva{transition:none}
+  .card,.fg.viva,.card .bd{transition:none}
   .feed-item,.feed-item::after{animation:none;transition:none}
 }
 @media (prefers-contrast:more){
