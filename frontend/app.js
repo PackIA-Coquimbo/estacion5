@@ -365,7 +365,81 @@ function colorFruta(){
 function marks(){
   medir();beltrow.querySelectorAll(".mark").forEach(m=>m.remove());
   for(let k=0;k<4;k++){const m=document.createElement("div");m.className="mark";m.textContent="E"+(k+1);m.style.left=pos[k]+"px";beltrow.appendChild(m)}
-  dibujar()}
+  if(liveMode)cintaViva.recolocar();else dibujar()}
+
+/* ---------- cinta con datos reales ----------
+   Cada lectura nueva lleva la mandarina a la estación que la informó. Lo real es el momento de la lectura;
+   el traslado entre estaciones es una estimación visual, porque E6 no informa la posición. */
+/* ID para rótulos grandes: si es largo (Lote_20261215_082122-N007) se muestra solo el final (N007). */
+const idCorto=id=>id.length>12&&id.includes("-")?id.slice(id.lastIndexOf("-")+1)||id:id;
+const cintaViva=(()=>{
+  const ESPERA_E4=1600,SIN_LECTURAS=60e3,RECIENTE=30e3;
+  const frutas=new Map(),vistas=[null,null,null,null];
+  let lote,medida,primera=true,orden=0,moviendo=0;
+  const textura=()=>{
+    const e6=S.liveStations.E6;
+    beltrow.classList.toggle("andando",Boolean(e6&&e6.estado!=="sin_senal"?S.running:moviendo))};
+  const sitio=f=>{
+    if(f.k==="start"||f.k==="exit")return lugar(f.k);
+    // Si otra mandarina llega a la misma estación, la anterior se corre hacia la siguiente
+    return f.corrida&&f.k<3?(pos[f.k]+pos[f.k+1])/2:pos[f.k]};
+  const ubicar=(f,animar)=>{
+    if(!pos||!pos.ancho)return;
+    fgW=f.el.offsetWidth;
+    f.el.classList.toggle("sin-animar",!animar);
+    f.el.style.transform=`translateX(${(sitio(f)-fgW/2).toFixed(1)}px)`;
+    if(!animar)void f.el.offsetWidth;
+    else{moviendo++;textura();setTimeout(()=>{moviendo--;textura()},1000)}};
+  const quitar=f=>{clearTimeout(f.timer);f.el.remove();if(frutas.get(f.id)===f)frutas.delete(f.id)};
+  const salir=(f,avanza)=>{
+    if(f.saliendo)return;
+    f.saliendo=true;clearTimeout(f.timer);f.el.style.opacity="0";
+    if(avanza){f.k="exit";ubicar(f,true)}
+    f.timer=setTimeout(()=>quitar(f),1100)};
+  const crear=(id,k)=>{
+    const el=document.createElement("div");el.className="fg viva sin-animar";
+    el.innerHTML=`<span class="id">${esc(idCorto(id))}</span><span class="fs"><i></i></span>`;
+    beltrow.appendChild(el);
+    const f={id,el,k:k?k-1:"start",orden:orden++};
+    frutas.set(id,f);ubicar(f,false);return f};
+  const llegar=(m,k,animar)=>{
+    let f=frutas.get(m.id);
+    if(f&&f.saliendo){if(k)return;quitar(f);f=null}
+    if(f&&typeof f.k==="number"&&k<=f.k)return;
+    if(!f)f=crear(m.id,k);
+    f.k=k;f.corrida=false;
+    frutas.forEach(o=>{
+      if(o===f||o.saliendo)return;
+      if(o.k===k&&!o.corrida){o.corrida=true;if(k<3)ubicar(o,animar);else salir(o,true)}
+      // Quedó atrás de una que entró después: se perdió una lectura
+      else if(o.orden<f.orden&&o.k<k)salir(o,false)});
+    ubicar(f,animar);
+    clearTimeout(f.timer);
+    f.timer=k===3?setTimeout(()=>salir(f,true),ESPERA_E4):setTimeout(()=>salir(f,false),SIN_LECTURAS)};
+  return {
+    /* Compara las últimas lecturas con las ya vistas; llamar después de cada consulta a la API. */
+    actualizar(ahora){
+      if(lote!==S.activeLot){lote=S.activeLot;[...frutas.values()].forEach(quitar)}
+      // De E4 a E1: primero avanza la que va adelante y deja libre su estación
+      for(let k=3;k>=0;k--){
+        const L=S.last["E"+(k+1)];
+        if(!L){vistas[k]=null;continue}
+        if(!L.m)continue;
+        const clave=L.m.id+"|"+L.t;
+        if(vistas[k]!==clave){
+          vistas[k]=clave;
+          // Lectura atrasada de E2 o E3 de una mandarina que ya pasó por E4: no vuelve a la cinta
+          const atrasada=(k===1||k===2)&&L.m.d.E4&&!frutas.has(L.m.id);
+          if(!atrasada&&(!primera||ahora-L.t<RECIENTE))llegar(L.m,k,!primera)}
+        const f=frutas.get(L.m.id);
+        if(f)f.el.querySelector(".fs i").className=L.m.an.some(a=>a[0]==="falla")?"bad":L.m.an.some(a=>a[0]!=="info")?"warn":""}
+      primera=false;textura()},
+    // Solo si cambió la geometría: un refresco de las tarjetas no debe cortar un traslado en curso
+    recolocar(){
+      const nueva=[pos.ancho,pos[0],pos[1],pos[2],pos[3]].map(Math.round).join();
+      if(nueva!==medida){medida=nueva;frutas.forEach(f=>ubicar(f,false))}},
+    estacion(id){const f=frutas.get(id);return f&&!f.saliendo&&typeof f.k==="number"?"E"+(f.k+1):null}
+  }})();
 
 function cancelar(){cancelAnimationFrame(raf);clearTimeout(timer);raf=timer=0}
 /* Hace correr la fase actual desde S.phT: animada si es un traslado, con un temporizador si no. */
@@ -451,9 +525,10 @@ const render={
   },
   gnow(){const m=S.m,ph=S.ph;
     if(S.live){
-      $("gid").textContent=m?m.id:"Sin lectura";
+      $("gid").textContent=m?idCorto(m.id):"Sin lectura";
+      const enEstacion=m&&cintaViva.estacion(m.id);
       $("gwhere").textContent=m
-        ?(S.liveBelt&&S.liveBelt.estado_cinta==="normal"?"En cinta · posición no informada por E6":"Última mandarina recibida")
+        ?enEstacion?`En ${enEstacion} · según su última lectura`:(S.liveBelt&&S.liveBelt.estado_cinta==="normal"?"En cinta · posición no informada por E6":"Última mandarina recibida")
         :"E6 aún no informa una mandarina en cinta";
       const e3=m&&m.d.E3,e4=m&&m.d.E4;
       $("gfacts").innerHTML=m
@@ -831,8 +906,11 @@ async function refreshLiveData(){
       const fruit=traceById[station.id_fruta];
       S.last[station.estacion]={t:dateMs(station.ultima_lectura),m:fruit||null,flag:station.severidad_ultima||null}
     });
+    cintaViva.actualizar(dateMs(stationData.ahora)||Date.now());
     const e6Fruit=S.liveBelt&&S.liveBelt.id_fruta&&traceById[S.liveBelt.id_fruta];
-    S.m=e6Fruit||S.hist.find(fruta=>fruta.estado==="proceso")||null;
+    // Si E6 no identifica la mandarina, se muestra la última leída que siga en la cinta
+    const enCinta=["E1","E2","E3","E4"].map(st=>S.last[st]).filter(L=>L&&L.m&&cintaViva.estacion(L.m.id)).sort((a,b)=>b.t-a.t)[0];
+    S.m=e6Fruit||enCinta&&enCinta.m||S.hist.find(fruta=>fruta.estado==="proceso")||null;
     S.lastReg=S.hist.find(fruta=>fruta.out)||null;
     S.freshId=S.hist.length?S.hist[0].id:null;
     S.shiftStart=dateMs(metrics.desde)||S.shiftStart;
