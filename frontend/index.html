@@ -322,6 +322,11 @@ button{font:inherit;color:inherit}
 .fg .fs{display:flex;gap:.05rem}
 .fg .fs i{width:2.3rem;height:2.3rem;background:var(--fruit) center/contain no-repeat;filter:drop-shadow(0 2px 0 rgba(0,0,0,.18))}
 .fg .fs i.warn{filter:drop-shadow(0 0 0 var(--warn)) drop-shadow(0 0 2px var(--warn)) drop-shadow(0 0 2px var(--warn))}
+/* Con datos reales, el navegador anima cada mandarina entre estaciones (solo transform y opacity) */
+.fg.viva{transition:transform 1s ease-in-out,opacity .7s ease-in}
+.fg.viva.sin-animar{transition:none}
+.beltrow.andando .tex{animation:cinta .4s linear infinite}
+@keyframes cinta{to{transform:translateX(28px)}}
 .fg .fs i.bad{filter:drop-shadow(0 0 2px var(--bad)) drop-shadow(0 0 2px var(--bad))}
 
 /* Mandarina en curso (bajo E5 y E6) */
@@ -391,8 +396,8 @@ button{font:inherit;color:inherit}
   .page-heading{align-items:flex-start;flex-direction:column}
 }
 @media (prefers-reduced-motion:reduce){
-  .beacon.on .lamp{animation:none}
-  .card{transition:none}
+  .beacon.on .lamp,.beltrow.andando .tex{animation:none}
+  .card,.fg.viva{transition:none}
 }
 @media (prefers-contrast:more){
   :root{--muted:#263943;--faint:#405966;--rule:#8fa0aa}
