@@ -62,6 +62,39 @@ idempotente para una misma imagen y mandarina. E1 puede consultar las imágenes
 en `GET /api/v1/imagenes-e1` y obtener cada archivo usando la URL de la
 respuesta.
 
+### Errores de E1
+
+Cuando E1 no puede entregar una captura normal, informa el problema en
+`POST /api/v1/ingest/e1/error` ([E1-error.json](E1-error.json)). Es un mensaje
+aparte de la lectura por mandarina: E1 puede enviarlo aunque nunca envíe el
+JSON de esa mandarina.
+
+| Campo | Tipo | Obligatorio | Valores |
+|---|---|---|---|
+| `id_lote` | texto | no | E5 usa el lote de la mandarina, si ya existe, o el lote activo |
+| `id_fruta` | texto | no | La mandarina afectada; `null` en un error de la estación (cámara) |
+| `estacion` | `E1` | sí | |
+| `timestamp` | fecha ISO 8601 con zona horaria | sí | Cuándo ocurrió |
+| `tipo` | texto | sí | `camara_no_disponible`, `captura_incompleta`, `captura_error`, `entrega_fallida`, `otro` |
+| `severidad` | texto | no (por defecto `alerta`) | `info`, `alerta`, `falla` |
+| `mensaje` | texto | sí | Lo que verá el operador, 1 a 300 caracteres |
+| `detalle` | objeto | no | Datos libres para diagnosticar (cámaras faltantes, motivos, brillo medido…), hasta 4 KiB en JSON |
+
+| Situación en E1 | `tipo` | `severidad` sugerida | `id_fruta` |
+|---|---|---|---|
+| Una cámara no abre, entrega fotogramas negros o se cae (arranque de cámaras) | `camara_no_disponible` | `falla` | `null` |
+| La captura terminó `INCOMPLETE`: faltan vistas o se acabó el plazo | `captura_incompleta` | `alerta` | La de la mandarina |
+| La captura terminó `ERROR` | `captura_error` | `falla` | La de la mandarina, si ya tiene |
+| No se pudo entregar la captura a E2 (`needs_review`) | `entrega_fallida` | `alerta` | La de la mandarina |
+| Cualquier otro problema que el operador deba ver | `otro` | `alerta` | Opcional |
+
+E5 guarda cada error, aunque no haya lote activo. Si hay un lote, además crea
+una alerta en el dashboard: una sola activa por tipo y mandarina, aunque el
+error se repita. Reenviar exactamente el mismo mensaje responde `201` con
+`duplicado: true`. Los errores se consultan en `GET /api/v1/errores?estacion=E1`
+y se borran con el reinicio de producción. Qué tiene que hacer E1 y cómo
+probarlo: [`docs/integracion/integracion-e1.md`](../integracion/integracion-e1.md).
+
 ### Registro de comunicaciones
 
 `GET /api/v1/sistema/comunicaciones` entrega los cinco últimos `POST` de ingesta

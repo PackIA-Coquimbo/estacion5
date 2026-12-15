@@ -297,6 +297,43 @@ mismos bytes para la misma mandarina devuelve `duplicado: true`. `404` significa
 que E1 aún no registró esa fruta; `413` que el archivo excede el límite; `415`
 que el tipo o la firma no corresponde a un formato admitido.
 
+### Errores de E1
+
+Si una captura no se puede completar, E1 informa el error en
+`POST /api/v1/ingest/e1/error`. Los campos, los tipos y la severidad sugerida
+para cada situación están en el
+[contrato de errores de E1](../formato_datos/README.md#errores-de-e1). Qué
+tiene que hacer E1, en qué parte de su código y cómo probarlo está en
+[integracion-e1.md](integracion-e1.md).
+
+```python
+import json
+from urllib.request import Request, urlopen
+
+error = {
+    "id_fruta": "M-0001",          # None si el error no es de una mandarina
+    "estacion": "E1",
+    "timestamp": "2026-11-25T10:15:32Z",
+    "tipo": "captura_incompleta",
+    "severidad": "alerta",
+    "mensaje": "La cámara cam2 no entregó una vista válida antes del plazo",
+    "detalle": {"camaras_faltantes": ["cam2"], "motivos": {"cam2": {"plazo_excedido": 1}}},
+}
+peticion = Request(
+    "http://192.168.0.10:8000/api/v1/ingest/e1/error",
+    data=json.dumps(error).encode("utf-8"),
+    headers={"Content-Type": "application/json"},
+    method="POST",
+)
+with urlopen(peticion, timeout=3) as respuesta:
+    print(respuesta.status, json.load(respuesta))
+```
+
+Responde `201` con el error guardado, `alerta: true` si quedó como alerta en el
+dashboard (hay un lote) y `duplicado: true` si ya se había recibido el mismo
+mensaje. `422` indica un campo que no cumple el contrato. El error se guarda
+aunque no haya lote activo: no hay `409`.
+
 ### Ejemplo de envío desde PowerShell
 
 Con el repositorio clonado y el computador conectado al router:
@@ -332,6 +369,7 @@ curl.exe "http://192.168.0.10:8000/api/v1/estaciones/estado"
 | `GET /api/v1/imagenes-e1?limit=50` | Metadatos de imágenes disponibles y sus URLs; `limit` entre 1 y 500 |
 | `GET /api/v1/imagenes-e1/{id_imagen}` | Bytes de la imagen E1 |
 | `GET /api/v1/sistema/comunicaciones` | Últimos cinco POST recibidos por E5, para diagnóstico local |
+| `GET /api/v1/errores?estacion=E1&limit=50` | Errores informados por las estaciones (hoy E1), del más reciente al más antiguo |
 | `GET /api/v1/sistema` | CPU, RAM, temperatura y uso de almacenamiento |
 | `GET /api/v1/diagnostico/e6` | Conexión, salud, último latido y eventos del Arduino de E6 ([lector-e6.md](lector-e6.md)) |
 | `GET /api/v1/diagnostico/e6/historial?minutos=10` | Serie del LDR, haz y tensión de E6; `minutos` entre 1 y 1440 |
@@ -356,7 +394,7 @@ el equipo físico. La guía no modifica código de las otras estaciones.
 
 | Estación | Evidencia actual | Pendiente para integración automática |
 |---|---|---|
-| [estacion1](https://github.com/PackIA-Coquimbo/estacion1) | Mantiene captura, manifiesto y envío de imágenes a E2; no se identificó un cliente HTTP E1→E5 en los archivos revisados. | Añadir envío automático del payload E1 al cerrar cada captura aceptada. La imagen para E5 es opcional y va aparte, después del POST JSON. |
+| [estacion1](https://github.com/PackIA-Coquimbo/estacion1) | Revisión del 15 de diciembre: `src/send_e5.py` envía `/ingest/e1` y la imagen, pero solo de las capturas completas (`READY`) y siempre como válidas. Las capturas `INCOMPLETE` o `ERROR` y las cámaras que no abren no llegan a E5. | Enviar esos casos a `POST /api/v1/ingest/e1/error` y probar el envío desde el notebook de E1 por la red: pasos en [integracion-e1.md](integracion-e1.md). |
 | [estacion2](https://github.com/PackIA-Coquimbo/estacion2) | Tiene un cliente v3 (`src/e5_client.py`), emisor asíncrono y modo de envío E5 documentado. | Verificar que la ejecución normal active el emisor; usar IDs de E1 y el mapeo de calidad/confianza/defectos que establece el contrato. |
 | [estacion3](https://github.com/PackIA-Coquimbo/estacion3) | Tiene `envio_e5.py` para v3 y consulta de frutas. | Integrar el módulo al ciclo real de medición y asegurar un diámetro positivo y un `tamano` permitido. Cerrar con E3 el mapeo de revisión/calibre y los cortes de tamaño. |
 | [estacion4](https://github.com/PackIA-Coquimbo/estacion4) | Tiene consultas `GET` de frutas en E5 y envío `POST /api/v1/ingest/e4` en `fuentes.py`. | Confirmar que consulta y decisión corran en el flujo automático con una decisión por `id_fruta`; conservar reintentos idempotentes. |

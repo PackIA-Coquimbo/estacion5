@@ -8,7 +8,7 @@ from typing import Any
 
 COMMUNICATION_LOG_LIMIT = 5
 MAX_JSON_LOG_BYTES = 64 * 1024
-_INGEST_PATH = re.compile(r"/api/v1/ingest/(e[1-4]|e6)(/imagen)?$")
+_INGEST_PATH = re.compile(r"/api/v1/ingest/(e[1-4]|e6)(/imagen|/error)?$")
 _communication_logs: deque[dict[str, Any]] = deque(
     maxlen=COMMUNICATION_LOG_LIMIT
 )
@@ -37,7 +37,7 @@ class CommunicationLogMiddleware:
             return
 
         station = match.group(1).upper()
-        is_image_upload = bool(match.group(2))
+        is_image_upload = match.group(2) == "/imagen"
         headers = dict(scope.get("headers", []))
         content_type = headers.get(b"content-type", b"").decode(
             "latin-1"
