@@ -188,6 +188,45 @@ class EventoCinta(Base):
     ts: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
 
 
+class PrediccionLote(Base):
+    """Análisis de IA de un lote finalizado (app/prediccion.py).
+
+    Se crea en `esperando_frutas` al finalizar el lote y pasa a `analizando`
+    cuando ya no quedan mandarinas en proceso. El lote sigue en `finalizado`:
+    esta fila es la que indica que su cierre está en curso."""
+
+    __tablename__ = "prediccion_lote"
+    __table_args__ = (
+        CheckConstraint(
+            "estado IN ('esperando_frutas', 'analizando', 'lista', "
+            "'datos_insuficientes', 'error')",
+            name="ck_prediccion_lote_estado",
+        ),
+        Index("ix_prediccion_lote_estado", "estado"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id_lote: Mapped[str] = mapped_column(
+        String(50),
+        ForeignKey("lote.id_lote", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    estado: Mapped[str] = mapped_column(
+        String(30), default="esperando_frutas", nullable=False
+    )
+    frutas_pendientes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    solicitado_en: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=ahora_utc, nullable=False
+    )
+    actualizado_en: Mapped[datetime] = mapped_column(
+        UTCDateTime(), default=ahora_utc, nullable=False
+    )
+    generado_en: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    mensaje: Mapped[str | None] = mapped_column(String(300))
+    resultado: Mapped[dict | None] = mapped_column(JSON)
+
+
 class MuestraDiagnosticoE6(Base):
     """Historial reducido del latido de E6: una fila cada 10 s o al cambiar
     enlace, estado o salud. Se conserva 24 h y no se borra al reiniciar la

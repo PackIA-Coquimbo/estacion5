@@ -63,6 +63,23 @@ CREATE TABLE IF NOT EXISTS evento_cinta (
     ts DATETIME NOT NULL
 );
 
+-- IA predictiva: un análisis por lote finalizado (docs/plan/plan-ia-predictiva.md)
+CREATE TABLE IF NOT EXISTS prediccion_lote (
+    id INTEGER PRIMARY KEY,
+    id_lote VARCHAR(50) NOT NULL UNIQUE REFERENCES lote(id_lote) ON DELETE CASCADE,
+    estado VARCHAR(30) NOT NULL DEFAULT 'esperando_frutas'
+        CHECK (estado IN ('esperando_frutas', 'analizando', 'lista',
+                          'datos_insuficientes', 'error')),
+    frutas_pendientes INTEGER NOT NULL DEFAULT 0,
+    solicitado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    actualizado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    generado_en DATETIME,
+    mensaje VARCHAR(300),
+    resultado JSON
+);
+
+CREATE INDEX IF NOT EXISTS ix_prediccion_lote_estado
+    ON prediccion_lote(estado);
 CREATE INDEX IF NOT EXISTS ix_fruta_lote_id_lote_ingreso
     ON fruta(id_lote, ingreso);
 CREATE INDEX IF NOT EXISTS ix_fruta_salida_categoria

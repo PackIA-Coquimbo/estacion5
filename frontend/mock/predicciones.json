@@ -1,0 +1,63 @@
+{
+  "estado": "lista",
+  "id_lote": "LOTE-2026-11-A",
+  "frutas_pendientes": 0,
+  "mensaje": null,
+  "id_lote_resultado": "LOTE-2026-11-A",
+  "resultado": {
+    "version": 2,
+    "id_lote": "LOTE-2026-11-A",
+    "generado_en": "2026-11-25T10:40:05+00:00",
+    "lote_analizado": {
+      "id_lote": "LOTE-2026-11-A",
+      "frutas": 146,
+      "incompletas": 1,
+      "porcentaje_rechazo": 9.59,
+      "categorias": {"exportacion": 52.05, "mercado_nacional": 23.29, "proceso": 10.27, "rechazo": 9.59, "revision_manual": 4.79},
+      "tamanos": {"pequeno": 21.23, "mediano": 54.79, "grande": 23.97},
+      "frutas_por_minuto": 3.842,
+      "segundos_en_linea": 19.6,
+      "defectos": {"golpe": 4.11, "mancha_leve": 8.22}
+    },
+    "pronostico_proximo_lote": {
+      "disponible": true,
+      "algoritmo": "suavizado_exponencial_simple",
+      "alfa": 0.5,
+      "lotes_usados": 3,
+      "frutas_usadas": 402,
+      "lotes": ["LOTE-2026-11-X", "LOTE-2026-11-Y", "LOTE-2026-11-A"],
+      "porcentaje_rechazo": {"valor": 10.8, "min": 8.2, "max": 13.4, "error_medio": 2.6},
+      "frutas_por_minuto": {"valor": 3.79, "min": 3.51, "max": 4.07, "error_medio": 0.28},
+      "minutos_por_100_frutas": {"valor": 26.4, "min": 24.6, "max": 28.5},
+      "segundos_en_linea": {"valor": 20.1, "min": 18.9, "max": 21.3, "error_medio": 1.2},
+      "mezcla_tamanos": {"pequeno": 22.4, "mediano": 53.9, "grande": 23.7},
+      "mezcla_categorias": {"exportacion": 50.6, "mercado_nacional": 24.1, "proceso": 10.0, "rechazo": 10.8, "revision_manual": 4.5},
+      "defectos_probables": [
+        {"defecto": "mancha_leve", "porcentaje": 8.9},
+        {"defecto": "golpe", "porcentaje": 4.4}
+      ]
+    },
+    "clasificador": {
+      "disponible": true,
+      "algoritmo": "naive_bayes_categorico",
+      "rasgos": ["calidad_visual", "confianza", "defectos", "tamano"],
+      "frutas_entrenamiento": 402,
+      "lotes_entrenamiento": ["LOTE-2026-11-X", "LOTE-2026-11-Y", "LOTE-2026-11-A"],
+      "validacion": {
+        "id_lote": "LOTE-2026-11-A",
+        "frutas_entrenamiento": 256,
+        "evaluadas": 146,
+        "aciertos": 121,
+        "exactitud": 0.829,
+        "clase_mayoritaria": "exportacion",
+        "exactitud_clase_mayoritaria": 0.521
+      }
+    }
+  },
+  "en_vivo": {
+    "id_lote_modelo": "LOTE-2026-11-A",
+    "evaluadas": 18,
+    "aciertos": 15,
+    "exactitud": 0.833
+  }
+}

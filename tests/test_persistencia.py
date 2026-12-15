@@ -102,11 +102,22 @@ def test_orden_inverso_consolida_una_fila_por_mandarina(client, db, contratos):
 
 
 def test_mismo_id_fruta_no_se_asocia_a_dos_lotes(client, contratos):
+    from datetime import datetime, timedelta, timezone
+
+    import app.main as main
+
     assert client.post(ruta("E1"), json=contratos["E1"]).status_code == 201
     segundo_lote = client.post("/api/v1/lotes")
     assert segundo_lote.status_code == 201
-    segundo_lote = copy.deepcopy(contratos["E2"])
-    assert client.post(ruta("E2"), json=segundo_lote).status_code == 409
+    # Mientras su lote espera a las mandarinas en proceso, M-0001 sigue en él
+    respuesta = client.post(ruta("E2"), json=copy.deepcopy(contratos["E2"]))
+    assert respuesta.status_code == 201
+    assert respuesta.json()["id_lote"] == "LOTE-2026-11-A"
+
+    # Cerrado el análisis (M-0001 quedó detenida), ya no se acepta en otro lote
+    despues = datetime.now(timezone.utc) + timedelta(minutes=5)
+    assert main._avanzar_predicciones(despues) == ["LOTE-2026-11-A"]
+    assert client.post(ruta("E3"), json=copy.deepcopy(contratos["E3"])).status_code == 409
 
 
 def test_e4_antes_de_e1_cierra_al_llegar_el_mensaje(client, db, contratos):
