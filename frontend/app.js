@@ -408,6 +408,7 @@ const cintaViva=(()=>{
     if(f&&typeof f.k==="number"&&k<=f.k)return;
     if(!f)f=crear(m.id,k);
     f.k=k;f.corrida=false;
+    f.el.classList.toggle("descartada",k===1&&descartes.vigente(m));
     frutas.forEach(o=>{
       if(o===f||o.saliendo)return;
       if(o.k===k&&!o.corrida){o.corrida=true;if(k<3)ubicar(o,animar);else salir(o,true)}
@@ -438,8 +439,46 @@ const cintaViva=(()=>{
     recolocar(){
       const nueva=[pos.ancho,pos[0],pos[1],pos[2],pos[3]].map(Math.round).join();
       if(nueva!==medida){medida=nueva;frutas.forEach(f=>ubicar(f,false))}},
-    estacion(id){const f=frutas.get(id);return f&&!f.saliendo&&typeof f.k==="number"?"E"+(f.k+1):null}
+    estacion(id){const f=frutas.get(id);return f&&!f.saliendo&&typeof f.k==="number"?"E"+(f.k+1):null},
+    // La descartada por E2 se desvanece sin avanzar; si ya pasó a E3, el descarte no se cumplió
+    ocultar(id){const f=frutas.get(id);if(f&&f.k===1)salir(f,false)}
   }})();
+
+/* ---------- mandarinas descartadas por E2 en Línea y estaciones ----------
+   La tarjeta de E2, la cinta y la mandarina en curso la muestran marcada unos segundos y luego la
+   desvanecen. Solo se retira de esta vista: sigue en Trazabilidad y en el % de rechazo. */
+const DESCARTE_VISIBLE_MS=8000,DESCARTE_FADE_MS=600;
+const descartes=(()=>{
+  const inicio=new Map();
+  // Con lectura de E3 o E4 el descarte no se cumplió (E5 avisa): se muestra como cualquier otra
+  const vigente=m=>Boolean(m&&m.descE2&&!m.d.E3&&!m.d.E4);
+  return{
+    vigente,
+    /* Registra una descartada; `tLectura` es la hora del servidor de su lectura de E2. */
+    ver(m,tLectura){
+      if(!vigente(m)||inicio.has(m.id))return;
+      const desde=(tLectura||Date.now())+(S.relojOffset||0);
+      inicio.set(m.id,desde);
+      if(inicio.size>500)inicio.delete(inicio.keys().next().value);
+      const resta=desde+DESCARTE_VISIBLE_MS-Date.now();
+      if(resta>DESCARTE_FADE_MS)setTimeout(renderLiveCards,resta-DESCARTE_FADE_MS);
+      setTimeout(()=>{cintaViva.ocultar(m.id);elegirEnCurso();renderLiveCards();render.gnow()},Math.max(0,resta));
+    },
+    /* normal | visible | saliendo | oculta */
+    fase(m){
+      if(!vigente(m)||!inicio.has(m.id))return "normal";
+      const t=Date.now()-inicio.get(m.id);
+      return t>=DESCARTE_VISIBLE_MS?"oculta":t>=DESCARTE_VISIBLE_MS-DESCARTE_FADE_MS?"saliendo":"visible";
+    }
+  }})();
+/* Mandarina del recuadro «en curso»: la que informa E6, si no la última leída que siga en la cinta. */
+function elegirEnCurso(){
+  const porId=S.traceById||{};
+  const e6Fruit=S.liveBelt&&S.liveBelt.id_fruta&&porId[S.liveBelt.id_fruta];
+  const enCinta=["E1","E2","E3","E4"].map(st=>S.last[st])
+    .filter(L=>L&&L.m&&cintaViva.estacion(L.m.id)&&descartes.fase(L.m)!=="oculta").sort((a,b)=>b.t-a.t)[0];
+  S.m=e6Fruit||enCinta&&enCinta.m||S.hist.find(fruta=>fruta.estado==="proceso")||null;
+}
 
 function cancelar(){cancelAnimationFrame(raf);clearTimeout(timer);raf=timer=0}
 /* Hace correr la fase actual desde S.phT: animada si es un traslado, con un temporizador si no. */
@@ -535,7 +574,8 @@ const render={
       $("gid").textContent=m?idCorto(m.id):"Sin lectura";
       const enEstacion=m&&cintaViva.estacion(m.id);
       $("gwhere").textContent=m
-        ?enEstacion?`En ${enEstacion} · según su última lectura`:(S.liveBelt&&S.liveBelt.estado_cinta==="normal"?"En cinta · posición no informada por E6":"Última mandarina recibida")
+        ?descartes.vigente(m)?"Descartada por el servo de E2 · sale de la línea"
+        :enEstacion?`En ${enEstacion} · según su última lectura`:(S.liveBelt&&S.liveBelt.estado_cinta==="normal"?"En cinta · posición no informada por E6":"Última mandarina recibida")
         :"E6 aún no informa una mandarina en cinta";
       const e3=m&&m.d.E3,e4=m&&m.d.E4;
       $("gfacts").innerHTML=m
@@ -789,17 +829,24 @@ function renderLiveCards(){
     let body="<div class=\"kv\"><span>Lectura</span><b>Esperando el primer envío</b></div>";
     if(d){
       if(st==="E1")body=`<div class="kv"><span>Imagen</span><b>${d.validez_imagen?"Válida":"No válida"}</b><span>Captura</span><b>${esc(t(d.estado_captura))}</b><span>Posición</span><b>${d.posicion_correcta?"Correcta":"Incorrecta"}</b></div>`;
-      else if(st==="E2")body=`<div class="kv"><span>Calidad</span><b>${esc(t(d.calidad_visual))}</b><span>Confianza</span><b>${dec(d.confianza_visual,2)}</b><span>Defectos</span><b>${d.defectos_detectados&&d.defectos_detectados.length?esc(defs(d.defectos_detectados)):"Ninguno"}</b><span>Servo</span><b>${d.descartada?"Descartada":"Sigue en la línea"}</b></div>`;
+      else if(st==="E2")body=`<div class="kv"><span>Calidad</span><b>${esc(t(d.calidad_visual))}</b><span>Confianza</span><b>${dec(d.confianza_visual,2)}</b><span>Defectos</span><b>${d.defectos_detectados&&d.defectos_detectados.length?esc(defs(d.defectos_detectados)):"Ninguno"}</b><span>Servo</span><b class="${d.descartada?"descarte":""}">${d.descartada?"Descartada: sale de la línea":"Sigue en la línea"}</b></div>`;
       else if(st==="E3")body=`<div class="kv"><span>Diámetro</span><b>${num(d.diametro_mm)} mm</b><span>Tamaño</span><b>${esc(t(d.tamano))}</b></div>`;
       else body=`<div class="kv"><span>Categoría</span><b>${esc(CAT[d.categoria_final]?CAT[d.categoria_final][0]:d.categoria_final||"Sin clasificar")}</b><span>Probabilidad</span><b>${d.probabilidad==null?"—":dec(d.probabilidad,2)}</b><span>Revisión manual</span><b>${d.requiere_revision_manual==null?"—":d.requiere_revision_manual?"Sí":"No"}</b></div>`
     }else if(signal&&signal.id_fruta){
       body=`<div class="kv"><span>Último ID</span><b>${esc(signal.id_fruta)}</b><span>Detalle</span><b>No disponible</b></div>`
     }
-    const foot=signal&&signal.ultima_lectura
+    let foot=signal&&signal.ultima_lectura
       ?`Último: ${signal.id_fruta||"—"} · ${ago(now-dateMs(signal.ultima_lectura))}`
       :"Sin lectura recibida";
+    // Descartada por E2: se ve unos segundos y se retira de la tarjeta
+    const fase=st==="E2"?descartes.fase(fruit):"normal";
+    if(fase==="oculta"){
+      body="<div class=\"kv\"><span>Lectura</span><b>Esperando la siguiente mandarina</b></div>";
+      foot=signal&&signal.ultima_lectura?`Última lectura ${ago(now-dateMs(signal.ultima_lectura))}`:foot;
+    }
     set(st,state,state==="ok"?"Conectada":state==="falla"?"Con falla":"Sin lectura",body,foot,
-      state==="ok"?"ok":state==="falla"?"falla":"falla")
+      state==="ok"?"ok":state==="falla"?"falla":"falla");
+    if(st==="E2")$("c-E2").querySelector(".bd").classList.toggle("desvanece",fase==="saliendo")
   });
   const metricas=S.liveMetrics||{},total=S.activeLotTotal||0;
   set("E5",S.apiOnline?"ok":"falla",S.apiOnline?"API disponible":"Sin conexión",
@@ -976,11 +1023,12 @@ async function refreshLiveData(){
       const fruit=traceById[station.id_fruta];
       S.last[station.estacion]={t:dateMs(station.ultima_lectura),m:fruit||null,flag:station.severidad_ultima||null}
     });
+    // Diferencia entre el reloj del navegador y el de E5, para medir cuánto lleva una descartada
+    if(dateMs(stationData.ahora))S.relojOffset=Date.now()-dateMs(stationData.ahora);
+    S.traceById=traceById;
+    if(S.last.E2&&S.last.E2.m)descartes.ver(S.last.E2.m,S.last.E2.t);
     cintaViva.actualizar(dateMs(stationData.ahora)||Date.now());
-    const e6Fruit=S.liveBelt&&S.liveBelt.id_fruta&&traceById[S.liveBelt.id_fruta];
-    // Si E6 no identifica la mandarina, se muestra la última leída que siga en la cinta
-    const enCinta=["E1","E2","E3","E4"].map(st=>S.last[st]).filter(L=>L&&L.m&&cintaViva.estacion(L.m.id)).sort((a,b)=>b.t-a.t)[0];
-    S.m=e6Fruit||enCinta&&enCinta.m||S.hist.find(fruta=>fruta.estado==="proceso")||null;
+    elegirEnCurso();
     S.lastReg=S.hist.find(fruta=>fruta.out)||null;
     S.freshId=S.hist.length?S.hist[0].id:null;
     S.shiftStart=dateMs(metrics.desde)||S.shiftStart;
