@@ -960,7 +960,7 @@ async function refreshLiveData(){
     S.e6=S.liveBelt&&S.liveBelt.estado_cinta||"sin_senal";
     S.running=S.liveBelt&&S.liveBelt.estado_cinta==="normal"&&!S.liveBelt.falla_mecanica_detectada;
     S.alerts=(alertData.alertas||[]).map(alert=>({
-      sev:alert.severidad,st:alert.estacion,msg:alert.mensaje,ref:alert.id_fruta,t:dateMs(alert.creada_en)
+      id:alert.id,sev:alert.severidad,st:alert.estacion,msg:alert.mensaje,ref:alert.id_fruta,t:dateMs(alert.creada_en)
     }));
     S.hist=(fruitData.frutas||[]).map(fruta=>summaryToModel(fruta,S.activeLot));
     S.last={};
@@ -980,7 +980,7 @@ async function refreshLiveData(){
     S.apiOnline=true;
     S.apiError=traceErrors.join("; ");
     setLiveMessage(S.apiError?`No se pudieron cargar algunos detalles de fruta: ${S.apiError}`:"",Boolean(S.apiError));
-    render.all();render.health();render.top();
+    render.all();render.health();render.top();feedCheck();
     // El aviso en vivo llega al terminar el análisis: se consulta la IA, como máximo cada 4 s
     if(Date.now()-(S.predAt||0)>=4000)render.prediction()
   }catch(error){
@@ -1148,6 +1148,46 @@ if(E5Api.mode==="api"){
 }else{
   $("lotManagement").hidden=true;
 }
+
+/* ---------- avisos en tiempo real (Línea y estaciones) ----------
+   Cada alerta nueva entra arriba, queda unos segundos (las críticas, más) y se desvanece. Al abrir el
+   dashboard solo se muestran las que llegaron hace menos de lo que dura un aviso, para no inundar la
+   pantalla con las antiguas. Funciona igual en vivo (S.alerts viene de la API) y en ?sim=1. */
+const FEED_MS={info:12000,alerta:20000,falla:40000};
+const FEED_MAX=6,FEED_FADE_MS=600;
+const feed={seen:null};
+const feedKey=a=>a.id!=null?`id:${a.id}`:`${a.t}|${a.st}|${a.msg}|${a.ref||""}`;
+function feedEmpty(){$("feedEmpty").hidden=Boolean($("liveFeed").querySelector(".feed-item:not(.saliendo)"))}
+function feedHide(item){
+  if(item.classList.contains("saliendo"))return;
+  clearTimeout(item.feedTimer);
+  item.classList.add("saliendo");
+  setTimeout(()=>{item.remove();feedEmpty()},FEED_FADE_MS);
+}
+function feedShow(a){
+  const label=a.sev==="falla"?"Falla":a.sev==="info"?"Informativa":"Atención";
+  const dur=FEED_MS[a.sev]||FEED_MS.alerta;
+  const item=document.createElement("li");
+  item.className=`feed-item ${a.sev}`;
+  item.style.setProperty("--dur",`${dur}ms`);
+  item.innerHTML=`<span class="msg"><span class="sev-label">${label}</span>${esc(a.msg.charAt(0).toUpperCase()+a.msg.slice(1))}</span>`+
+    `<span class="who">${esc(a.st)} (${esc((NAMES[a.st]||"").toLowerCase())})${a.ref?" · "+esc(a.ref):""} · ${hhmmss(a.t)}</span>`;
+  $("liveFeed").prepend(item);
+  item.feedTimer=setTimeout(()=>feedHide(item),dur);
+  [...$("liveFeed").querySelectorAll(".feed-item:not(.saliendo)")].slice(FEED_MAX).forEach(feedHide);
+  feedEmpty();
+}
+function feedCheck(){
+  const now=Date.now(),actuales=new Set(),nuevos=[];
+  S.alerts.forEach(a=>{
+    const key=feedKey(a);actuales.add(key);
+    if(feed.seen?!feed.seen.has(key):now-a.t<(FEED_MS[a.sev]||FEED_MS.alerta))nuevos.push(a);
+  });
+  // Solo se recuerdan las alertas que siguen en la lista: el conjunto no crece sin límite
+  feed.seen=actuales;
+  nuevos.sort((a,b)=>a.t-b.t).forEach(feedShow);
+}
+setInterval(feedCheck,1000);
 
 /* ---------- controles de simulación ---------- */
 function failBelt(){if(!S.running)return;const ph=S.ph;const at=ph.t==="proc"?"E"+(ph.k+1):ph.t==="move"&&ph.to!=="exit"?"E"+(ph.to+1):"E4";
