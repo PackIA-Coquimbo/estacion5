@@ -26,16 +26,13 @@ def test_ingesta_usa_el_lote_activo(client, contratos, estacion):
         assert fruta["id_lote"] == id_lote_activo
 
 
-def test_reinicio_borra_registros_y_fotos_conservando_el_modelo(
+def test_reinicio_borra_registros_fotos_y_predicciones(
     client, contratos, monkeypatch, tmp_path
 ):
     import app.main as main
 
     directorio_imagenes = tmp_path / "imagenes_e1"
     monkeypatch.setattr(main, "IMAGE_E1_DIR", directorio_imagenes)
-    ruta_modelo = tmp_path / "modelo_metricas.json"
-    ruta_modelo.write_text('{"modelo":"conservado"}', encoding="utf-8")
-    monkeypatch.setattr(main, "MODELO_PREDICCION_PATH", ruta_modelo)
 
     e1 = copy.deepcopy(contratos["E1"])
     e1["datos"]["validez_imagen"] = False
@@ -52,6 +49,7 @@ def test_reinicio_borra_registros_y_fotos_conservando_el_modelo(
     )
     assert foto.status_code == 201, foto.text
     assert foto.json()["id_lote"] == "LOTE-2026-11-A"
+    assert client.post("/api/v1/lotes/LOTE-2026-11-A/finalizar").status_code == 202
 
     respuesta = client.post(
         "/api/v1/sistema/reiniciar", json={"confirmacion": "BORRAR"}
@@ -65,10 +63,10 @@ def test_reinicio_borra_registros_y_fotos_conservando_el_modelo(
     assert resultado["registros_eliminados"]["evento_cinta"] == 1
     assert resultado["registros_eliminados"]["imagen_e1"] == 1
     assert resultado["registros_eliminados"]["alerta"] >= 1
+    assert resultado["registros_eliminados"]["prediccion_lote"] == 1
     assert resultado["archivos_imagen_eliminados"] == 1
-    assert resultado["modelo_pronostico_conservado"] is True
     assert list(directorio_imagenes.iterdir()) == []
-    assert ruta_modelo.read_text(encoding="utf-8") == '{"modelo":"conservado"}'
+    assert client.get("/api/v1/predicciones").json()["estado"] == "sin_lotes_finalizados"
     assert client.get("/api/v1/lotes").json() == []
     assert client.get("/api/v1/imagenes-e1").json()["total"] == 0
     assert client.post("/api/v1/ingest/e1", json=contratos["E1"]).status_code == 409

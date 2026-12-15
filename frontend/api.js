@@ -22,6 +22,9 @@
  *   getFruta      -> { id_lote, id_fruta, estado, ingreso, salida, e1:{...}, e2:{...}, e3:{...}, e4:{...}, alertas }
  *   getDiagnosticoE6 -> { conexion, salud, ultimo_latido_en, latidos_perdidos, reinicios, hb:{...latido HB v1}, eventos:[...] }
  *   getHistorialE6   -> { ambiente, margen, resolucion_s, puntos:[{ t, ldr, haz, vcc_mv, estado, salud }] }
+ *   getPredicciones  -> { estado, id_lote, frutas_pendientes, mensaje, id_lote_resultado,
+ *                         resultado:{ lote_analizado, pronostico_proximo_lote, clasificador }, en_vivo }
+ *                       (IA por lote: docs/plan/plan-ia-predictiva.md)
  *
  * Valores cerrados: estado de mandarina = ok | anomalia | rechazo | proceso; severidad = info | alerta | falla;
  * estado de estación = ok | sin_senal | falla; tamano = pequeno | mediano | grande.
@@ -144,7 +147,7 @@
     getHistorialE6: function (minutos) {
       return request("diagnostico-e6-historial", "/api/v1/diagnostico/e6/historial", { minutos: minutos || 10 });
     },
-    /* Pronóstico entrenado; puede devolver 503 mientras no exista un modelo. */
+    /* Análisis de la IA del último lote finalizado: pronóstico del próximo lote y clasificador. */
     getPredicciones: function () {
       return request("predicciones", "/api/v1/predicciones");
     },
@@ -159,6 +162,11 @@
     getComunicaciones: function () {
       if (mode !== "api") return Promise.reject(new Error("Los logs requieren conexión con la API real"));
       return getJSON(base + "/api/v1/sistema/comunicaciones?limit=5");
+    },
+    /* Finaliza el lote y pide su análisis; la IA parte cuando salen sus últimas mandarinas. */
+    finalizarLote: function (idLote) {
+      if (mode !== "api") return Promise.reject(new Error("La administración de lotes requiere la API real"));
+      return postJSON(base + "/api/v1/lotes/" + enc(idLote) + "/finalizar");
     },
     iniciarNuevoLote: function () {
       if (mode !== "api") return Promise.reject(new Error("La administración de lotes requiere la API real"));

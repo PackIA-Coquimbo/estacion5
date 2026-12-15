@@ -41,7 +41,9 @@ indica los cambios necesarios; no se modificaron esos repositorios en esta rama.
 | GET | `/docs` | Especificación interactiva OpenAPI |
 | POST | `/api/v1/ingest/e1`, `/e2`, `/e3`, `/e4`, `/e6` | Ingresar una lectura |
 | GET | `/api/v1/lotes` | Lotes y cantidad de mandarinas |
-| POST | `/api/v1/lotes` | Finalizar el lote activo e iniciar otro con ID automático |
+| POST | `/api/v1/lotes` | Finalizar el lote activo (y pedir su análisis de IA) e iniciar otro con ID automático |
+| POST | `/api/v1/lotes/{id_lote}/finalizar` | Finalizar un lote y pedir su análisis de IA (`202`) |
+| GET | `/api/v1/lotes/{id_lote}/prediccion` | Estado y resultado del análisis de IA de un lote |
 | GET | `/api/v1/lotes/{id_lote}/frutas?limit=20` | Mandarinas recientes (1–100) |
 | GET | `/api/v1/frutas/{id_fruta}` | Trazabilidad E1–E4, salida y alertas |
 | GET | `/api/v1/metricas?lote={id_lote}` | Métricas generales o filtradas por lote |
@@ -56,7 +58,7 @@ indica los cambios necesarios; no se modificaron esos repositorios en esta rama.
 | POST | `/api/v1/ingest/e1/imagen` | Cargar una imagen E1 por multipart después de la lectura JSON |
 | GET | `/api/v1/imagenes-e1` y `/api/v1/imagenes-e1/{id_imagen}` | Listar y descargar imágenes E1 |
 | GET | `/api/v1/sistema/comunicaciones` | Últimos cinco POST de ingesta; historial en memoria |
-| GET | `/api/v1/predicciones` | Evaluación y pronóstico entrenado; `503` si no existe modelo |
+| GET | `/api/v1/predicciones` | Último análisis de IA: pronóstico del próximo lote, clasificador por mandarina y exactitud en vivo |
 
 Una ingesta válida responde `201` e incluye `lectura_id` y `duplicado`. Si se
 reenvía exactamente el mismo payload, responde `201` con `duplicado: true`.
@@ -209,21 +211,20 @@ El simulador genera una mandarina por mensaje. `--duplicados` comprueba
 idempotencia; `--falla-cinta` genera eventos E6; `--sin-e3` simula la falta de
 señal de E3.
 
-## Entrenar el pronóstico de E5
+## IA predictiva por lote
 
-El modelo es una regresión lineal autorregresiva AR(1) pequeña, sin dependencias
-de ML adicionales. Usa conteos horarios reales de frutas clasificadas y
-porcentaje de rechazo. Entrena con la primera parte de la serie y reporta MAE,
-RMSE y R² sobre el tramo cronológico final; requiere al menos 24 horas con datos
-de E4.
+La IA corre cuando termina un lote, no durante la producción. Al finalizar un
+lote (botón "Finalizar lote y analizar" o al iniciar otro), E5 espera a que sus
+mandarinas en proceso salgan por E4; las que llevan 60 s sin lecturas se
+informan como incompletas. Luego analiza los lotes terminados:
 
-```bash
-docker compose -f docker-compose.yml exec backend \
-  python tools/entrenar_modelo.py
-```
+- **Pronóstico del próximo lote** (suavizado exponencial): rechazo, ritmo,
+  mezcla de tamaños y categorías y defectos probables, con un rango según el
+  error del método en lotes anteriores. Requiere 2 lotes de 5 o más mandarinas.
+- **Clasificador por mandarina** (Naive Bayes): predice la categoría de E4 con
+  los datos de E2 y E3 de las mandarinas nuevas. Requiere 30 mandarinas.
 
-El archivo `modelo_metricas.json` se guarda junto a la base SQLite y no debe
-subirse al repositorio. Antes de reunir suficientes datos, el comando informa
-el motivo y `/api/v1/predicciones` responde `503`. Las métricas se reportan solo
-después de entrenar y no deben interpretarse como resultados reales mientras
-no haya historial de producción.
+No hay que entrenar nada a mano ni se instalan dependencias. Los umbrales están
+en `app/config.py` y el detalle en
+[`docs/plan/plan-ia-predictiva.md`](docs/plan/plan-ia-predictiva.md). Con datos
+del simulador los resultados no dicen nada de la línea real.

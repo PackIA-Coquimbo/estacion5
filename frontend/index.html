@@ -97,6 +97,13 @@ button{font:inherit;color:inherit}
 .page-view[data-page=alertas] .alerts{overflow-y:auto;max-height:calc(100svh - 18rem);padding-right:.35rem}
 .production-grid,.quality-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .production-grid .kpi,.quality-grid .kpi{min-height:12rem}
+/* IA predictiva por lote (Producción) */
+.pred-facts{display:grid;grid-template-columns:auto 1fr;gap:.25rem .9rem;margin:0}
+.pred-facts dt{color:var(--muted)}
+.pred-facts dd{margin:0;font-weight:600}
+.pred-status{font-weight:600}
+.kpi[data-estado=esperando_frutas] .pred-status,.kpi[data-estado=analizando] .pred-status{color:var(--warn)}
+.kpi[data-estado=error] .pred-status{color:var(--bad)}
 .system-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .system-grid>.sim{grid-column:1/-1}
 /* Panel del Arduino de E6 en Sistema y diagnóstico */
@@ -489,10 +496,11 @@ html.vertical .more>.sim{grid-column:1/-1}
       </section>
 
       <section class="page-view" id="view-produccion" data-page="produccion" aria-labelledby="title-produccion" hidden>
-        <header class="page-heading"><div><h1 id="title-produccion" tabindex="-1">Producción</h1><p>Volumen, ritmo y pronóstico para dimensionar el desempeño.</p></div></header>
+        <header class="page-heading"><div><h1 id="title-produccion" tabindex="-1">Producción</h1><p>Volumen, ritmo y pronóstico de la IA para el próximo lote.</p></div></header>
         <div class="production-grid" aria-label="Indicadores de producción">
           <div class="kpi"><h2>Mandarinas procesadas por hora</h2><div class="v" id="kFph">0</div><svg class="spark" id="spark" viewBox="0 0 240 52" preserveAspectRatio="none" aria-hidden="true"></svg><div class="s" id="kFphS"></div></div>
-          <div class="kpi featured"><h2>Pronóstico de la próxima hora</h2><div class="v" id="kPred"><small>Sin modelo</small></div><div class="s" id="kPredS">Consultando predicción</div><div class="s" id="kPredFuente"></div></div>
+          <div class="kpi featured" id="predCard"><h2>Pronóstico del próximo lote</h2><p class="s pred-status" id="kPredEstado" role="status" aria-live="polite">Consultando la IA</p><div class="v" id="kPred"><small>Sin análisis</small></div><div class="s" id="kPredS"></div><dl class="pred-facts" id="kPredFacts"></dl><div class="s" id="kPredFuente"></div></div>
+          <div class="kpi"><h2>Clasificador IA por mandarina</h2><div class="v" id="kIa"><small>Sin modelo</small></div><div class="s" id="kIaS">Se entrena al finalizar un lote.</div><div class="s" id="kIaVivo"></div></div>
         </div>
       </section>
 
@@ -562,12 +570,13 @@ html.vertical .more>.sim{grid-column:1/-1}
           <section class="panel lot-management" id="lotManagement" aria-labelledby="h-lot-management">
             <header><h2 id="h-lot-management">Administración de producción</h2></header>
             <div class="lot-summary"><span>Lote activo para las próximas ingestas:</span><strong id="activeLotId">Cargando…</strong></div>
-            <p class="lot-note">E5 asigna este lote automáticamente a los payloads recibidos de E1–E6 y a las fotos. Al iniciar otro lote, el anterior queda finalizado.</p>
+            <p class="lot-note">E5 asigna este lote automáticamente a los payloads recibidos de E1–E6 y a las fotos. Al finalizar el lote, o al iniciar otro, las mandarinas que ya están en la línea terminan su recorrido en él y la IA lo analiza cuando todas salen.</p>
             <div class="lot-actions">
+              <button type="button" id="finishLotBtn">Finalizar lote y analizar</button>
               <button type="button" id="startLotBtn">Iniciar nuevo lote</button>
               <button type="button" id="resetProductionBtn" class="danger-button">Reiniciar y borrar registros</button>
             </div>
-            <p class="lot-note">El reinicio elimina todos los lotes, mandarinas, lecturas, alertas, eventos de cinta y archivos de fotos. Conserva la configuración y el modelo de pronóstico, que podría quedar desactualizado. Detén la cinta antes de reiniciar; las ingestas se rechazarán hasta iniciar otro lote.</p>
+            <p class="lot-note">El reinicio elimina todos los lotes, mandarinas, lecturas, alertas, eventos de cinta y archivos de fotos. También borra los análisis de la IA. Conserva la configuración. Detén la cinta antes de reiniciar; las ingestas se rechazarán hasta iniciar otro lote.</p>
             <p id="lotAdminStatus" role="status" aria-live="polite"></p>
           </section>
         </div>

@@ -335,7 +335,9 @@ curl.exe "http://192.168.0.10:8000/api/v1/estaciones/estado"
 | `GET /api/v1/sistema` | CPU, RAM, temperatura y uso de almacenamiento |
 | `GET /api/v1/diagnostico/e6` | Conexión, salud, último latido y eventos del Arduino de E6 ([lector-e6.md](lector-e6.md)) |
 | `GET /api/v1/diagnostico/e6/historial?minutos=10` | Serie del LDR, haz y tensión de E6; `minutos` entre 1 y 1440 |
-| `GET /api/v1/predicciones` | Métricas de evaluación y pronóstico entrenado; `503` si aún no hay modelo |
+| `GET /api/v1/predicciones` | Último análisis de IA por lote: pronóstico del próximo lote, clasificador y exactitud en vivo ([plan-ia-predictiva.md](../plan/plan-ia-predictiva.md)) |
+| `GET /api/v1/lotes/{id_lote}/prediccion` | Estado y resultado del análisis de IA de un lote |
+| `POST /api/v1/lotes/{id_lote}/finalizar` | Finaliza el lote; sus mandarinas en la línea terminan el recorrido en él y luego se analiza |
 
 Las consultas pueden devolver `404` si el lote, la mandarina o la imagen no
 existen. La respuesta de trazabilidad puede contener `null` en estaciones que

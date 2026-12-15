@@ -2,7 +2,7 @@ import asyncio
 import hashlib
 import json
 import logging
-import os
+import threading
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import (
+    BackgroundTasks,
     Depends,
     FastAPI,
     File,
@@ -22,7 +23,7 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import delete, event, func, select, update
+from sqlalchemy import delete, event, func, select
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -34,16 +35,38 @@ from app.communication_logs import (
     recent_communication_logs,
 )
 from app.config import (
+    ALFA_SUAVIZADO,
     ALMACENAMIENTO_ALERTA_PORCENTAJE,
     CORS_ORIGINS,
     ESTACIONES,
     INTERVALO_REVISION_SENAL,
+    MIN_FRUTAS_CLASIFICADOR,
+    MIN_FRUTAS_LOTE_PRONOSTICO,
+    MIN_LOTES_PRONOSTICO,
+    SEGUNDOS_FRUTA_DETENIDA,
     SEGUNDOS_SIN_SENAL,
     VENTANA_CONFIANZA,
 )
 from app.db import DATABASE_PATH, SessionLocal, crear_tablas, get_db
 from app.diagnostico import MONITOR_E6, alertas_de
-from app.models import Alerta, EventoCinta, Fruta, ImagenE1, Lectura, Lote
+from app.models import (
+    Alerta,
+    EventoCinta,
+    Fruta,
+    ImagenE1,
+    Lectura,
+    Lote,
+    PrediccionLote,
+)
+from app.prediccion import (
+    FrutaTerminada,
+    LoteTerminado,
+    analizar,
+    hay_resultado,
+    predecir_categoria,
+    publicar,
+    rasgos_de,
+)
 from app.reglas import AlertaEvaluada, evaluar, evaluar_sin_senal
 from app.schemas import (
     E1Payload,
@@ -69,12 +92,6 @@ IMAGE_FORMATS = {
         lambda data: data.startswith(b"RIFF") and data[8:12] == b"WEBP",
     ),
 }
-MODELO_PREDICCION_PATH = Path(
-    os.getenv(
-        "E5_MODELO_PREDICCION",
-        str(DATABASE_PATH.parent / "modelo_metricas.json"),
-    )
-)
 
 
 @asynccontextmanager
@@ -147,10 +164,36 @@ def _lote_activo(session: Session) -> Lote | None:
     )
 
 
+def _lote_en_cierre(session: Session, id_lote: str | None = None) -> str | None:
+    """Lote finalizado que aún espera a sus últimas mandarinas (el más reciente
+    si no se indica cuál)."""
+    consulta = select(PrediccionLote.id_lote).where(
+        PrediccionLote.estado == "esperando_frutas"
+    )
+    if id_lote is not None:
+        consulta = consulta.where(PrediccionLote.id_lote == id_lote)
+    return session.scalar(
+        consulta.order_by(PrediccionLote.solicitado_en.desc(), PrediccionLote.id.desc())
+        .limit(1)
+    )
+
+
 def _asignar_lote_activo(
     payload: PayloadIngesta, session: Session
 ) -> PayloadIngesta:
+    id_fruta = getattr(payload, "id_fruta", None)
+    if id_fruta is not None:
+        fruta = session.get(Fruta, id_fruta)
+        if fruta is not None and _lote_en_cierre(session, fruta.id_lote) is not None:
+            # La mandarina ya estaba en la línea al finalizar su lote: termina
+            # su recorrido en él, aunque ya exista otro lote activo
+            return payload.model_copy(update={"id_lote": fruta.id_lote})
     lote = _lote_activo(session)
+    if lote is None and id_fruta is None:
+        # E6 sin lote activo: la cinta sigue llevando las últimas mandarinas
+        id_lote_cierre = _lote_en_cierre(session)
+        if id_lote_cierre is not None:
+            return payload.model_copy(update={"id_lote": id_lote_cierre})
     if lote is None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -358,7 +401,229 @@ async def _monitor_senales() -> None:
             await asyncio.to_thread(_revisar_senales)
         except SQLAlchemyError:
             logger.exception("No se pudo revisar el estado de señal de las estaciones")
+        try:
+            await asyncio.to_thread(_avanzar_predicciones)
+        except SQLAlchemyError:
+            logger.exception("No se pudo revisar el análisis de los lotes finalizados")
         await asyncio.sleep(INTERVALO_REVISION_SENAL)
+
+
+# ---------- IA predictiva por lote (app/prediccion.py) ----------
+
+ESTADOS_ANALISIS_PENDIENTE = ("esperando_frutas", "analizando")
+# El monitor y la ruta que finaliza un lote pueden llegar a la vez: analiza uno
+_candado_predicciones = threading.Lock()
+
+
+def _finalizar_lote(session: Session, lote: Lote, ahora: datetime) -> PrediccionLote:
+    """Marca el lote como finalizado y pide su análisis (sin commit)."""
+    lote.estado = "finalizado"
+    prediccion = session.scalar(
+        select(PrediccionLote).where(PrediccionLote.id_lote == lote.id_lote)
+    )
+    if prediccion is None:
+        prediccion = PrediccionLote(
+            id_lote=lote.id_lote,
+            estado="esperando_frutas",
+            solicitado_en=ahora,
+            actualizado_en=ahora,
+        )
+        session.add(prediccion)
+    return prediccion
+
+
+def _frutas_por_esperar(session: Session, id_lote: str, ahora: datetime) -> int:
+    """Mandarinas en proceso que recibieron lecturas hace poco: aún pueden llegar a E4."""
+    ultimas = session.execute(
+        select(Fruta.id_fruta, func.max(Lectura.ts_recepcion))
+        .join(Lectura, Lectura.id_fruta == Fruta.id_fruta)
+        .where(Fruta.id_lote == id_lote, Fruta.estado == "en_proceso")
+        .group_by(Fruta.id_fruta)
+    ).all()
+    limite = ahora - timedelta(seconds=SEGUNDOS_FRUTA_DETENIDA)
+    return sum(1 for _, ultima in ultimas if ultima is not None and ultima > limite)
+
+
+def _lotes_terminados(session: Session, id_lote: str) -> list[LoteTerminado]:
+    """Lotes finalizados en orden cronológico, sin los que aún esperan mandarinas."""
+    esperando = set(
+        session.scalars(
+            select(PrediccionLote.id_lote).where(
+                PrediccionLote.estado == "esperando_frutas",
+                PrediccionLote.id_lote != id_lote,
+            )
+        )
+    )
+    lotes = [
+        lote
+        for lote in session.scalars(
+            select(Lote)
+            .where(Lote.estado == "finalizado")
+            .order_by(Lote.creado_en, Lote.id_lote)
+        )
+        if lote.id_lote not in esperando
+    ]
+    terminados = []
+    for lote in lotes:
+        frutas = session.scalars(
+            select(Fruta).where(Fruta.id_lote == lote.id_lote).order_by(Fruta.ingreso)
+        ).all()
+        terminadas = tuple(
+            FrutaTerminada(
+                id_lote=lote.id_lote,
+                calidad_visual=fruta.e2_calidad_visual,
+                confianza_visual=fruta.e2_confianza_visual,
+                defectos=(
+                    tuple(fruta.e2_defectos or ())
+                    if fruta.e2_calidad_visual is not None
+                    else None
+                ),
+                tamano=fruta.e3_tamano,
+                categoria_final=fruta.e4_categoria_final,
+                ingreso=fruta.ingreso,
+                salida=fruta.salida,
+            )
+            for fruta in frutas
+            if fruta.e4_categoria_final is not None and fruta.salida is not None
+        )
+        incompletas = sum(1 for fruta in frutas if fruta.estado == "en_proceso")
+        terminados.append(LoteTerminado(lote.id_lote, terminadas, incompletas))
+    return terminados
+
+
+def _analizar_lote(session: Session, prediccion: PrediccionLote, ahora: datetime) -> None:
+    resultado = analizar(
+        _lotes_terminados(session, prediccion.id_lote),
+        prediccion.id_lote,
+        generado_en=ahora,
+        alfa=ALFA_SUAVIZADO,
+        min_lotes=MIN_LOTES_PRONOSTICO,
+        min_frutas_lote=MIN_FRUTAS_LOTE_PRONOSTICO,
+        min_frutas_clasificador=MIN_FRUTAS_CLASIFICADOR,
+    )
+    prediccion.resultado = resultado
+    prediccion.generado_en = ahora
+    prediccion.actualizado_en = ahora
+    prediccion.frutas_pendientes = 0
+    if hay_resultado(resultado):
+        prediccion.estado = "lista"
+        prediccion.mensaje = None
+    else:
+        prediccion.estado = "datos_insuficientes"
+        prediccion.mensaje = resultado["pronostico_proximo_lote"].get("motivo")
+
+
+def _avanzar_predicciones(ahora: datetime | None = None) -> list[str]:
+    """Analiza los lotes finalizados que ya no esperan mandarinas.
+
+    Lo llaman el monitor (cada 5 s) y la ruta que finaliza un lote. Solo hace
+    commit cuando algo cambia, para no generar avisos en vivo de más.
+    Devuelve los lotes analizados.
+    """
+    if not _candado_predicciones.acquire(blocking=False):
+        return []
+    try:
+        ahora = ahora or datetime.now(timezone.utc)
+        analizados = []
+        with SessionLocal() as session:
+            pendientes = session.scalars(
+                select(PrediccionLote)
+                .where(PrediccionLote.estado.in_(ESTADOS_ANALISIS_PENDIENTE))
+                .order_by(PrediccionLote.solicitado_en, PrediccionLote.id)
+            ).all()
+            for prediccion in pendientes:
+                if prediccion.estado == "esperando_frutas":
+                    faltan = _frutas_por_esperar(session, prediccion.id_lote, ahora)
+                    if faltan:
+                        if prediccion.frutas_pendientes != faltan:
+                            prediccion.frutas_pendientes = faltan
+                            prediccion.mensaje = (
+                                f"Esperando {faltan} mandarina(s) en proceso"
+                            )
+                            prediccion.actualizado_en = ahora
+                            session.commit()
+                        continue
+                    prediccion.estado = "analizando"
+                    prediccion.frutas_pendientes = 0
+                    prediccion.mensaje = None
+                    prediccion.actualizado_en = ahora
+                    session.commit()
+                id_lote = prediccion.id_lote
+                try:
+                    _analizar_lote(session, prediccion, ahora)
+                    session.commit()
+                    analizados.append(id_lote)
+                except Exception:
+                    session.rollback()
+                    logger.exception("No se pudo analizar el lote %s", id_lote)
+                    fallida = session.get(PrediccionLote, prediccion.id)
+                    if fallida is not None:
+                        fallida.estado = "error"
+                        fallida.mensaje = "El análisis falló; revisar el registro de la API"
+                        fallida.actualizado_en = ahora
+                        session.commit()
+        return analizados
+    finally:
+        _candado_predicciones.release()
+
+
+def _clasificador_vigente(session: Session) -> tuple[dict, str, set[str]] | None:
+    """Modelo del análisis más reciente con clasificador: (modelo, lote, lotes usados)."""
+    for prediccion in session.scalars(
+        select(PrediccionLote)
+        .where(PrediccionLote.estado == "lista")
+        .order_by(PrediccionLote.generado_en.desc(), PrediccionLote.id.desc())
+    ):
+        clasificador = (prediccion.resultado or {}).get("clasificador") or {}
+        if clasificador.get("disponible") and clasificador.get("modelo"):
+            return (
+                clasificador["modelo"],
+                prediccion.id_lote,
+                set(clasificador.get("lotes_entrenamiento", [])),
+            )
+    return None
+
+
+def _prediccion_ia(fruta: Fruta, vigente) -> dict | None:
+    """Categoría que predice la IA para una mandarina que el modelo no vio al entrenar."""
+    if vigente is None:
+        return None
+    modelo, id_lote_modelo, lotes_entrenamiento = vigente
+    if fruta.id_lote in lotes_entrenamiento:
+        return None
+    prediccion = predecir_categoria(
+        modelo,
+        rasgos_de(
+            fruta.e2_calidad_visual,
+            fruta.e2_confianza_visual,
+            fruta.e2_defectos,
+            fruta.e3_tamano,
+        ),
+    )
+    if prediccion is None:
+        return None
+    return {
+        **prediccion,
+        "id_lote_modelo": id_lote_modelo,
+        "acierto": (
+            prediccion["categoria"] == fruta.e4_categoria_final
+            if fruta.e4_categoria_final is not None
+            else None
+        ),
+    }
+
+
+def _prediccion_a_dict(prediccion: PrediccionLote) -> dict:
+    return {
+        "id_lote": prediccion.id_lote,
+        "estado": prediccion.estado,
+        "frutas_pendientes": prediccion.frutas_pendientes,
+        "mensaje": prediccion.mensaje,
+        "solicitado_en": prediccion.solicitado_en,
+        "actualizado_en": prediccion.actualizado_en,
+        "generado_en": prediccion.generado_en,
+        "resultado": publicar(prediccion.resultado),
+    }
 
 
 def _guardar_lectura(session: Session, payload: PayloadIngesta) -> dict:
@@ -676,7 +941,7 @@ def _alerta_a_dict(alerta: Alerta) -> dict:
     }
 
 
-def _fruta_a_dict(session: Session, fruta: Fruta) -> dict:
+def _fruta_a_dict(session: Session, fruta: Fruta, vigente=None) -> dict:
     alertas = session.scalars(
         select(Alerta).where(Alerta.id_fruta == fruta.id_fruta)
     ).all()
@@ -693,6 +958,7 @@ def _fruta_a_dict(session: Session, fruta: Fruta) -> dict:
         "categoria_final": fruta.e4_categoria_final,
         "probabilidad": fruta.e4_probabilidad,
         "alertas": len(alertas),
+        "prediccion_ia": _prediccion_ia(fruta, vigente),
     }
 
 
@@ -707,24 +973,30 @@ def listar_lotes(session: Session = Depends(get_db)):
             "total_frutas": session.scalar(
                 select(func.count(Fruta.id_fruta)).where(Fruta.id_lote == lote.id_lote)
             ),
+            "prediccion": session.scalar(
+                select(PrediccionLote.estado).where(
+                    PrediccionLote.id_lote == lote.id_lote
+                )
+            ),
         }
         for lote in lotes
     ]
 
 
 @app.post("/api/v1/lotes", status_code=status.HTTP_201_CREATED, tags=["Producción"])
-def iniciar_nuevo_lote(session: Session = Depends(get_db)):
+def iniciar_nuevo_lote(
+    background: BackgroundTasks, session: Session = Depends(get_db)
+):
+    """Finaliza el lote activo (y pide su análisis) e inicia otro."""
     ahora = datetime.now(timezone.utc)
     id_lote = (
         f"LOTE-{ahora.strftime('%Y%m%d-%H%M%SZ')}-"
         f"{uuid.uuid4().hex[:8].upper()}"
     )
     try:
-        session.execute(
-            update(Lote)
-            .where(Lote.estado == "activo")
-            .values(estado="finalizado")
-        )
+        activos = session.scalars(select(Lote).where(Lote.estado == "activo")).all()
+        for activo in activos:
+            _finalizar_lote(session, activo, ahora)
         lote = Lote(id_lote=id_lote, creado_en=ahora, estado="activo")
         session.add(lote)
         session.commit()
@@ -735,12 +1007,59 @@ def iniciar_nuevo_lote(session: Session = Depends(get_db)):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="No se pudo iniciar el nuevo lote",
         ) from error
+    if activos:
+        background.add_task(_avanzar_predicciones)
     return {
         "id_lote": lote.id_lote,
         "creado_en": lote.creado_en,
         "estado": lote.estado,
         "total_frutas": 0,
+        "prediccion": None,
     }
+
+
+@app.post(
+    "/api/v1/lotes/{id_lote}/finalizar",
+    status_code=status.HTTP_202_ACCEPTED,
+    tags=["Producción"],
+)
+def finalizar_lote(
+    id_lote: str, background: BackgroundTasks, session: Session = Depends(get_db)
+):
+    """Finaliza el lote y pide el análisis de IA, que parte cuando todas sus
+    mandarinas terminan el recorrido. Repetirlo no repite el análisis."""
+    lote = session.get(Lote, id_lote)
+    if lote is None:
+        raise HTTPException(status_code=404, detail="Lote no encontrado")
+    try:
+        prediccion = _finalizar_lote(session, lote, datetime.now(timezone.utc))
+        session.commit()
+    except SQLAlchemyError as error:
+        session.rollback()
+        logger.exception("No se pudo finalizar el lote %s", id_lote)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No se pudo finalizar el lote",
+        ) from error
+    if prediccion.estado in ESTADOS_ANALISIS_PENDIENTE:
+        background.add_task(_avanzar_predicciones)
+    return _prediccion_a_dict(prediccion)
+
+
+@app.get("/api/v1/lotes/{id_lote}/prediccion", tags=["Predicción"])
+def obtener_prediccion_lote(id_lote: str, session: Session = Depends(get_db)):
+    """Estado y resultado del análisis de IA de un lote."""
+    if session.get(Lote, id_lote) is None:
+        raise HTTPException(status_code=404, detail="Lote no encontrado")
+    prediccion = session.scalar(
+        select(PrediccionLote).where(PrediccionLote.id_lote == id_lote)
+    )
+    if prediccion is None:
+        raise HTTPException(
+            status_code=404,
+            detail="El lote no se ha finalizado; su análisis aún no se pide",
+        )
+    return _prediccion_a_dict(prediccion)
 
 
 def _eliminar_archivos_imagenes() -> int:
@@ -789,7 +1108,9 @@ def reiniciar_datos_produccion(
         )
     conteos = {}
     try:
-        for modelo in (EventoCinta, Alerta, ImagenE1, Lectura, Fruta, Lote):
+        for modelo in (
+            PrediccionLote, EventoCinta, Alerta, ImagenE1, Lectura, Fruta, Lote
+        ):
             resultado = session.execute(delete(modelo))
             conteos[modelo.__tablename__] = resultado.rowcount or 0
         session.commit()
@@ -806,7 +1127,6 @@ def reiniciar_datos_produccion(
         "status": "success",
         "registros_eliminados": conteos,
         "archivos_imagen_eliminados": archivos_imagen_eliminados,
-        "modelo_pronostico_conservado": True,
     }
 
 
@@ -827,10 +1147,11 @@ def listar_frutas(
     total = session.scalar(
         select(func.count(Fruta.id_fruta)).where(Fruta.id_lote == id_lote)
     )
+    vigente = _clasificador_vigente(session)
     return {
         "id_lote": id_lote,
         "total_frutas": total,
-        "frutas": [_fruta_a_dict(session, fruta) for fruta in frutas],
+        "frutas": [_fruta_a_dict(session, fruta, vigente) for fruta in frutas],
     }
 
 
@@ -899,6 +1220,7 @@ def obtener_trazabilidad_fruta(id_fruta: str, session: Session = Depends(get_db)
             else None
         ),
         "alertas": [_alerta_a_dict(alerta) for alerta in alertas],
+        "prediccion_ia": _prediccion_ia(fruta, _clasificador_vigente(session)),
     }
 
 
@@ -1207,16 +1529,61 @@ async def escuchar_eventos():
 
 
 @app.get("/api/v1/predicciones", tags=["Predicción"])
-def obtener_predicciones():
-    if not MODELO_PREDICCION_PATH.is_file():
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "Modelo sin entrenar. Registra historial real de E5 y ejecuta "
-                "python tools/entrenar_modelo.py"
-            ),
-        )
-    return json.loads(MODELO_PREDICCION_PATH.read_text(encoding="utf-8"))
+def obtener_predicciones(session: Session = Depends(get_db)):
+    """Último análisis pedido, último resultado disponible y exactitud en vivo
+    del clasificador sobre las mandarinas que no usó para entrenar."""
+    ultima = session.scalar(
+        select(PrediccionLote)
+        .order_by(PrediccionLote.solicitado_en.desc(), PrediccionLote.id.desc())
+        .limit(1)
+    )
+    if ultima is None:
+        return {
+            "estado": "sin_lotes_finalizados",
+            "id_lote": None,
+            "frutas_pendientes": 0,
+            "mensaje": "Finaliza un lote para que la IA analice sus mandarinas",
+            "id_lote_resultado": None,
+            "resultado": None,
+            "en_vivo": None,
+        }
+    con_resultado = session.scalar(
+        select(PrediccionLote)
+        .where(PrediccionLote.estado.in_(("lista", "datos_insuficientes")))
+        .order_by(PrediccionLote.generado_en.desc(), PrediccionLote.id.desc())
+        .limit(1)
+    )
+
+    en_vivo = None
+    vigente = _clasificador_vigente(session)
+    if vigente is not None:
+        evaluadas = aciertos = 0
+        for fruta in session.scalars(
+            select(Fruta).where(
+                Fruta.e4_categoria_final.is_not(None),
+                Fruta.id_lote.not_in(vigente[2]),
+            )
+        ):
+            prediccion = _prediccion_ia(fruta, vigente)
+            if prediccion is not None:
+                evaluadas += 1
+                aciertos += bool(prediccion["acierto"])
+        en_vivo = {
+            "id_lote_modelo": vigente[1],
+            "evaluadas": evaluadas,
+            "aciertos": aciertos,
+            "exactitud": round(aciertos / evaluadas, 3) if evaluadas else None,
+        }
+
+    return {
+        "estado": ultima.estado,
+        "id_lote": ultima.id_lote,
+        "frutas_pendientes": ultima.frutas_pendientes,
+        "mensaje": ultima.mensaje,
+        "id_lote_resultado": con_resultado.id_lote if con_resultado else None,
+        "resultado": publicar(con_resultado.resultado) if con_resultado else None,
+        "en_vivo": en_vivo,
+    }
 
 
 app.mount(

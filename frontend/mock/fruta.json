@@ -27,5 +27,11 @@
     "probabilidad": 0.9,
     "requiere_revision_manual": false
   },
-  "alertas": []
+  "alertas": [],
+  "prediccion_ia": {
+    "categoria": "exportacion",
+    "probabilidad": 0.91,
+    "id_lote_modelo": "LOTE-2026-11-Z",
+    "acierto": true
+  }
 }

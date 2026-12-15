@@ -565,17 +565,13 @@ const render={
     const up=Date.now()-S.shiftStart;$("uptime").textContent=`Encendida hace ${Math.floor(up/3600e3)} h ${Math.floor(up%3600e3/60e3)} min`},
   prediction(){
     if(!window.E5Api||E5Api.mode==="sim")return;
-    E5Api.getPredicciones().then(modelo=>{
-      const p=modelo.pronostico_siguiente_hora||{};
-      $("kPred").innerHTML=`${num(Math.round(p.frutas_por_hora||0))}<small>frutas/h</small>`;
-      $("kPredS").textContent=`${dec(p.porcentaje_rechazo||0)} % rechazo proyectado`;
-      $("kPredFuente").textContent=modelo.fuente_demostrativa?
-        "Modelo demostrativo externo":
-        "Modelo entrenado con datos de E5";
-    }).catch(()=>{
-      $("kPred").innerHTML=`<small>Sin modelo</small>`;
-      $("kPredS").textContent="Se requieren datos reales de E5";
-      $("kPredFuente").textContent="Pronóstico no disponible";
+    S.predAt=Date.now();
+    E5Api.getPredicciones().then(renderPrediction).catch(error=>{
+      $("predCard").dataset.estado="error";
+      $("kPredEstado").textContent="No se pudo consultar la IA";
+      $("kPred").innerHTML="<small>Sin datos</small>";
+      $("kPredS").textContent=error.message;
+      $("kPredFacts").innerHTML="";$("kPredFuente").textContent="";
     })},
   top(){
     $("clock").textContent=hhmmss(Date.now());$("turno").textContent=hhmm(S.shiftStart);
@@ -608,6 +604,67 @@ const render={
     const was=$("stopbar").hidden;$("stopbar").hidden=S.running;if(was!==S.running){requestAnimationFrame(marks)}},
   all(){render.cards();render.gnow();render.hist();render.alerts();render.kpis();render.summary();render.top()}
 };
+
+/* ---------- IA predictiva por lote (docs/plan/plan-ia-predictiva.md) ---------- */
+const catName=c=>CAT[c]?CAT[c][0]:c;
+const pct=(v,n=0)=>v==null?"Sin dato":`${dec(v*100,n)} %`;
+const ESTADO_IA={
+  sin_lotes_finalizados:()=>"Finaliza un lote para que la IA lo analice.",
+  esperando_frutas:p=>p.frutas_pendientes
+    ?`Esperando ${num(p.frutas_pendientes)} mandarina(s) en proceso de ${p.id_lote} para analizarlo.`
+    :`Revisando las mandarinas de ${p.id_lote} antes de analizarlo…`,
+  analizando:p=>`Analizando ${p.id_lote}…`,
+  lista:p=>`Último análisis: ${p.id_lote}.`,
+  datos_insuficientes:p=>`Análisis de ${p.id_lote}: datos insuficientes.`,
+  error:p=>p.mensaje||`El análisis de ${p.id_lote} falló.`
+};
+function conRango(ind,unidad,n=1){
+  if(!ind)return "Sin dato";
+  return `${dec(ind.valor,n)}${unidad}`+(ind.error_medio!=null&&ind.min!==ind.max?` (${dec(ind.min,n)}–${dec(ind.max,n)})`:"");
+}
+function renderPrediction(p){
+  const estado=ESTADO_IA[p.estado];
+  $("predCard").dataset.estado=p.estado;
+  $("kPredEstado").textContent=estado?estado(p):p.estado;
+  const r=p.resultado,pr=r&&r.pronostico_proximo_lote,cl=r&&r.clasificador;
+  if(pr&&pr.disponible){
+    const rej=pr.porcentaje_rechazo;
+    $("kPred").innerHTML=`${dec(rej.valor)}<small>% de rechazo esperado</small>`;
+    $("kPredS").textContent=rej.error_medio!=null
+      ?`Rango ${dec(rej.min)}–${dec(rej.max)} %, según el error del método en los lotes anteriores.`
+      :"Sin rango todavía.";
+    const tam=pr.mezcla_tamanos?Object.entries(pr.mezcla_tamanos).map(([k,v])=>`${t(k)} ${dec(v,0)} %`).join(" · "):"Sin dato";
+    const def=pr.defectos_probables.length?pr.defectos_probables.map(d=>`${defs([d.defecto])} ${dec(d.porcentaje,0)} %`).join(" · "):"Ninguno";
+    const m100=pr.minutos_por_100_frutas;
+    const facts=[
+      ["Ritmo",conRango(pr.frutas_por_minuto," mandarinas/min")],
+      ["Cada 100 mandarinas",m100?`${dec(m100.valor,0)} min`+(m100.min!=null&&m100.max!=null&&m100.min!==m100.max?` (${dec(m100.min,0)}–${dec(m100.max,0)})`:""):"Sin dato"],
+      ["Tiempo en la línea",conRango(pr.segundos_en_linea," s",0)],
+      ["Tamaños",tam],["Defectos probables",def]
+    ];
+    $("kPredFacts").innerHTML=facts.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+    $("kPredFuente").textContent=`Suavizado exponencial con ${num(pr.lotes_usados)} lotes y ${num(pr.frutas_usadas)} mandarinas.`;
+  }else{
+    $("kPred").innerHTML=`<small>${r?"Datos insuficientes":"Sin análisis"}</small>`;
+    $("kPredS").textContent=pr&&pr.motivo||"La IA analiza cada lote cuando todas sus mandarinas salen de la línea.";
+    $("kPredFacts").innerHTML="";$("kPredFuente").textContent="";
+  }
+  if(cl&&cl.disponible){
+    const v=cl.validacion;
+    $("kIa").innerHTML=v&&v.exactitud!=null?`${dec(v.exactitud*100,0)}<small>% de acierto</small>`:"<small>Entrenado</small>";
+    $("kIaS").textContent=v&&v.exactitud!=null
+      ?`Validado con ${v.id_lote}: ${num(v.aciertos)} de ${num(v.evaluadas)}. Decir siempre "${catName(v.clase_mayoritaria)}" acertaría ${pct(v.exactitud_clase_mayoritaria)}.`
+      :`Naive Bayes con ${num(cl.frutas_entrenamiento)} mandarinas; falta un lote anterior para validarlo.`;
+    const vivo=p.en_vivo;
+    $("kIaVivo").textContent=vivo&&vivo.evaluadas
+      ?`En vivo: acertó ${num(vivo.aciertos)} de ${num(vivo.evaluadas)} mandarinas nuevas (${pct(vivo.exactitud)}).`
+      :"Predice la categoría de cada mandarina nueva con E2 y E3, antes de E4.";
+  }else{
+    $("kIa").innerHTML="<small>Sin modelo</small>";
+    $("kIaS").textContent=cl&&cl.motivo||"Se entrena al finalizar un lote.";
+    $("kIaVivo").textContent="";
+  }
+}
 
 function dateMs(value){
   const parsed=Date.parse(value||"");
@@ -773,7 +830,11 @@ async function loadLiveFruit(id){
       ["Defectos",d.E2&&d.E2.defectos_detectados.length?defs(d.E2.defectos_detectados):"Ninguno"],
       ["Diámetro",d.E3?`${d.E3.diametro_mm} mm`:"Sin dato"],["Tamaño",d.E3?t(d.E3.tamano):"Sin dato"],
       ["Categoría final",category],["Probabilidad",d.E4?dec(d.E4.probabilidad,2):"Sin dato"],
-      ["Revisión manual",d.E4?(d.E4.requiere_revision_manual?"Sí":"No"):"Sin dato"],["Alertas",String(model.an.length)]
+      ["Revisión manual",d.E4?(d.E4.requiere_revision_manual?"Sí":"No"):"Sin dato"],["Alertas",String(model.an.length)],
+      ["Predicción IA",fruit.prediccion_ia
+        ?`${catName(fruit.prediccion_ia.categoria)} · ${pct(fruit.prediccion_ia.probabilidad)}`+
+          (fruit.prediccion_ia.acierto===true?" · acertó":fruit.prediccion_ia.acierto===false?" · no acertó":" · antes de E4")
+        :"Sin predicción"]
     ];
     detail.innerHTML=`<header><h2>Detalle de ${esc(id)}</h2><button type="button" class="detail-close" id="closeFruitDetail">Cerrar detalle</button></header><dl class="fruit-facts">${facts.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value==null?"Sin dato":value)}</dd></div>`).join("")}</dl><p class="s" style="margin-top:.75rem">${model.an.length?model.an.map(a=>`${esc(a[2])}: ${esc(a[1])}`).join(" · "):"Sin anomalías registradas"}</p>`;
     $("closeFruitDetail").addEventListener("click",()=>{detail.hidden=true})
@@ -801,6 +862,8 @@ async function refreshLiveData(){
     const lote=lotes[0]||null;
     const loteActivo=lotes.find(item=>item.estado==="activo")||null;
     $("activeLotId").textContent=loteActivo?loteActivo.id_lote:"Sin lote activo";
+    S.openLot=loteActivo?loteActivo.id_lote:null;
+    $("finishLotBtn").disabled=!S.openLot;
     const [metrics,fruitData]=lote
       ?await Promise.all([E5Api.getMetricas(lote.id_lote),E5Api.getFrutas({lote:lote.id_lote,limit:100})])
       :await Promise.all([E5Api.getMetricas(),Promise.resolve({frutas:[],total_frutas:0})]);
@@ -839,7 +902,9 @@ async function refreshLiveData(){
     S.apiOnline=true;
     S.apiError=traceErrors.join("; ");
     setLiveMessage(S.apiError?`No se pudieron cargar algunos detalles de fruta: ${S.apiError}`:"",Boolean(S.apiError));
-    render.all();render.health();render.top()
+    render.all();render.health();render.top();
+    // El aviso en vivo llega al terminar el análisis: se consulta la IA, como máximo cada 4 s
+    if(Date.now()-(S.predAt||0)>=4000)render.prediction()
   }catch(error){
     S.apiOnline=false;
     S.apiError=error.message;
@@ -912,14 +977,33 @@ function loadCommunicationLogs(){
     status.textContent=`No se pudieron cargar los logs: ${error.message}`;
   });
 }
+async function finishLot(){
+  const id=S.openLot;
+  if(!id)return;
+  if(!window.confirm(`Se finalizará ${id}. Las mandarinas que ya están en la línea terminan su recorrido; las nuevas se rechazarán hasta iniciar otro lote. ¿Continuar?`))return;
+  const button=$("finishLotBtn");
+  button.disabled=true;
+  $("lotAdminStatus").textContent="Finalizando lote…";
+  try{
+    await E5Api.finalizarLote(id);
+    await refreshLiveData();
+    render.prediction();
+    $("lotAdminStatus").textContent=`Lote ${id} finalizado. La IA lo analizará cuando todas sus mandarinas salgan de la línea; el avance se ve en Producción.`;
+  }catch(error){
+    $("lotAdminStatus").textContent=`No se pudo finalizar el lote: ${error.message}`;
+  }finally{
+    button.disabled=!S.openLot;
+  }
+}
 async function startNewLot(){
-  if(!window.confirm("Se finalizará el lote activo y se creará otro. ¿Continuar?"))return;
+  if(!window.confirm("Se finalizará el lote activo (la IA lo analizará cuando salgan sus mandarinas) y se creará otro. ¿Continuar?"))return;
   const button=$("startLotBtn");
   button.disabled=true;
   $("lotAdminStatus").textContent="Iniciando nuevo lote…";
   try{
     const lote=await E5Api.iniciarNuevoLote();
     await refreshLiveData();
+    render.prediction();
     $("lotAdminStatus").textContent=`Nuevo lote activo: ${lote.id_lote}.`;
   }catch(error){
     $("lotAdminStatus").textContent=`No se pudo iniciar el lote: ${error.message}`;
@@ -936,8 +1020,9 @@ async function resetProduction(){
   try{
     const resultado=await E5Api.reiniciarProduccion();
     await refreshLiveData();
+    render.prediction();
     const conteos=resultado.registros_eliminados;
-    $("lotAdminStatus").textContent=`Reinicio completado: ${conteos.lote} lotes, ${conteos.fruta} mandarinas, ${conteos.lectura} lecturas y ${resultado.archivos_imagen_eliminados} archivos de imagen eliminados. El modelo de pronóstico se conservó.`;
+    $("lotAdminStatus").textContent=`Reinicio completado: ${conteos.lote} lotes, ${conteos.fruta} mandarinas, ${conteos.lectura} lecturas y ${resultado.archivos_imagen_eliminados} archivos de imagen eliminados. Los análisis de la IA también se borraron.`;
   }catch(error){
     $("lotAdminStatus").textContent=`No se pudo completar el reinicio: ${error.message}`;
   }finally{
@@ -979,6 +1064,7 @@ $("hist").addEventListener("click",event=>{
 $("refreshE1Images").addEventListener("click",loadE1Images);
 $("refreshCommunicationLogs").addEventListener("click",loadCommunicationLogs);
 if(E5Api.mode==="api"){
+  $("finishLotBtn").addEventListener("click",finishLot);
   $("startLotBtn").addEventListener("click",startNewLot);
   $("resetProductionBtn").addEventListener("click",resetProduction);
 }else{

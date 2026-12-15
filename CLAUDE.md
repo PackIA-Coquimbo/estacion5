@@ -30,6 +30,7 @@ Leer lo que corresponda a la tarea:
 | `docs/guias/guia-montaje-e5.md` | Guía paso a paso para montar E5 y la red de la línea |
 | `docs/integracion/guia-api-e5.md` | Guía operativa v3 para conectar E1–E4 y E6 a la API de E5 |
 | `docs/avance/registro-conexiones.md` | Registro de la jornada de conexiones: qué se hizo en cada fase de la red y configuración real |
+| `docs/plan/plan-ia-predictiva.md` | IA predictiva por lote: ciclo de cierre, modelos, tabla `prediccion_lote` y API |
 | `docs/avance/pendientes.md` | **Lo que queda por hacer**, por rol, con evidencia; se marca al resolver |
 
 Si el código y la documentación se contradicen, avisar al usuario antes de decidir cuál manda.
@@ -63,8 +64,8 @@ SQLAlchemy 2.0 con SQLite.
 ## Estado del código (verificar antes de asumir)
 
 - **Todo está en v3** (una mandarina por mensaje, `id_fruta`, sin `id_grupo`): contratos en `docs/formato_datos/`, `app/schemas.py`, modelos SQLite (`app/models.py`, `app/script.sql`), simulador y tests.
-- `app/main.py`: ingesta `POST /api/v1/ingest/e1|e2|e3|e4|e6` que **guarda** en SQLite; consultas `GET /api/v1/lotes`, `/lotes/{id}/frutas`, `/frutas/{id}`, `/metricas`, `/alertas`, `/estaciones/estado` (incluye la cinta de E6), `/diagnostico/e6` (latido del Arduino de E6, canal aparte de la producción; lógica en `app/diagnostico.py`), `/sistema`, `/sistema/comunicaciones`, `/predicciones` e `/imagenes-e1`. Reglas de anomalías en `app/reglas.py` y pronóstico en `app/prediccion.py`.
-- `tools/`: `simulador.py` (imita a E1–E4 y E6 con mensajes v3), `backup_db.py` y `entrenar_modelo.py`.
+- `app/main.py`: ingesta `POST /api/v1/ingest/e1|e2|e3|e4|e6` que **guarda** en SQLite; consultas `GET /api/v1/lotes`, `/lotes/{id}/frutas`, `/frutas/{id}`, `/metricas`, `/alertas`, `/estaciones/estado` (incluye la cinta de E6), `/diagnostico/e6` (latido del Arduino de E6, canal aparte de la producción; lógica en `app/diagnostico.py`), `/sistema`, `/sistema/comunicaciones`, `/predicciones`, `/lotes/{id}/prediccion` e `/imagenes-e1`; `POST /lotes/{id}/finalizar`. Reglas de anomalías en `app/reglas.py`. IA predictiva por lote (pronóstico del próximo lote y clasificador por mandarina) en `app/prediccion.py`; se ejecuta al terminar un lote (ver `docs/plan/plan-ia-predictiva.md`).
+- `tools/`: `simulador.py` (imita a E1–E4 y E6 con mensajes v3) y `backup_db.py`.
 - Docker: `docker-compose.yml` es la configuración base (Pi, sin `--reload`, volumen para la BD) y `docker-compose.override.yml` agrega el modo desarrollo.
 - `frontend/`: el dashboard (`index.html`, `app.js`) **lee de la API** a través de `api.js` desde el PR #29; `sim.js` queda como demostración con `?sim=1` y `?mock=1` usa los ejemplos de `mock/`.
 - **En la Pi** (`192.168.0.10`) la API corre en Docker con `.env` y el monitor abre el dashboard en modo kiosko. En la línea **no hay internet**: no usar `--build` ahí (ver `docs/guias/guia-montaje-e5.md`).
