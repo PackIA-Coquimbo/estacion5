@@ -94,6 +94,24 @@ button{font:inherit;color:inherit}
 .fruit-facts dd{margin:0;font-weight:700}
 .line-view .linepanel{min-height:min(36rem,calc(100svh - 13rem))}
 .line-view .lgrid{min-height:min(36rem,calc(100svh - 13rem))}
+/* Avisos en tiempo real (Línea y estaciones): entran, quedan unos segundos y se desvanecen */
+.live-feed{margin-top:1rem}
+.feed{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(20rem,1fr));gap:.6rem}
+.feed-item{position:relative;display:flex;flex-direction:column;gap:.2rem;padding:.6rem .8rem .75rem;border-radius:8px;background:var(--panel-2);box-shadow:inset 4px 0 0 var(--warn);overflow:hidden;animation:feed-entra .45s ease-out both;transition:opacity .6s ease,transform .6s ease}
+.feed-item.falla{box-shadow:inset 4px 0 0 var(--bad);background:color-mix(in srgb,var(--bad) 14%,var(--panel-2))}
+.feed-item.info{box-shadow:inset 4px 0 0 var(--ok)}
+.feed-item .sev-label{color:var(--warn)}
+.feed-item.falla .sev-label{color:var(--bad)}
+.feed-item.info .sev-label{color:var(--ok)}
+.feed-item .msg{font-size:1.1rem;font-weight:600;line-height:1.25}
+.feed-item .who{font-size:.9rem;color:var(--muted)}
+/* Barra que se acorta: cuánto le queda al aviso en pantalla */
+.feed-item::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:100%;background:currentColor;opacity:.25;transform-origin:left;animation:feed-tiempo var(--dur,20s) linear forwards}
+.feed-item.saliendo{opacity:0;transform:translateY(6px)}
+.feed-empty{color:var(--muted)}
+.feed-empty[hidden]{display:none}
+@keyframes feed-entra{from{opacity:0;transform:translateY(-10px) scale(.98)}}
+@keyframes feed-tiempo{to{transform:scaleX(0)}}
 .page-view[data-page=alertas] .alerts{overflow-y:auto;max-height:calc(100svh - 18rem);padding-right:.35rem}
 .production-grid,.quality-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .production-grid .kpi,.quality-grid .kpi{min-height:12rem}
@@ -398,6 +416,7 @@ button{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){
   .beacon.on .lamp,.beltrow.andando .tex{animation:none}
   .card,.fg.viva{transition:none}
+  .feed-item,.feed-item::after{animation:none;transition:none}
 }
 @media (prefers-contrast:more){
   :root{--muted:#263943;--faint:#405966;--rule:#8fa0aa}
@@ -497,6 +516,11 @@ html.vertical .more>.sim{grid-column:1/-1}
             <div class="beltrow" id="beltrow" aria-hidden="true"><div class="track"><div class="rub"><div class="tex" id="tex"></div></div><div class="roll l"></div><div class="roll r"></div></div></div>
             <div class="gnow" id="gnow" aria-live="polite"><div class="gid" id="gid"><span>M-</span>0000</div><div class="where" id="gwhere">—</div><div class="facts" id="gfacts"></div></div>
           </div>
+        </section>
+        <section class="panel live-feed" aria-labelledby="h-live-feed">
+          <header><h2 id="h-live-feed">Avisos en tiempo real</h2><small id="feedNote">Cada aviso nuevo queda unos segundos y se desvanece</small></header>
+          <ol class="feed" id="liveFeed" role="log" aria-live="polite" aria-relevant="additions"></ol>
+          <p class="feed-empty" id="feedEmpty">Sin avisos nuevos. Aparecerán aquí a medida que lleguen.</p>
         </section>
       </section>
 
