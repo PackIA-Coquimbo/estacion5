@@ -233,6 +233,7 @@ def _actualizar_fruta(fruta: Fruta, payload: PayloadIngesta) -> None:
         fruta.e2_calidad_visual = payload.datos.calidad_visual
         fruta.e2_confianza_visual = payload.datos.confianza_visual
         fruta.e2_defectos = payload.datos.defectos_detectados
+        fruta.e2_descartada = payload.datos.descartada
     elif isinstance(payload, E3Payload):
         fruta.e3_diametro_mm = payload.datos.diametro_mm
         fruta.e3_tamano = payload.datos.tamano
@@ -358,19 +359,36 @@ def _evaluar_y_registrar_alertas(
     _registrar_alertas_sin_senal(session)
 
 
-def _cerrar_fruta_si_clasificada(session: Session, id_fruta: str | None) -> None:
-    if id_fruta is None:
-        return
-    fruta = session.get(Fruta, id_fruta)
-    if fruta is None or fruta.e4_categoria_final is None:
-        return
-
-    lectura_e4 = session.scalar(
+def _primera_lectura(session: Session, id_fruta: str, estacion: str) -> Lectura | None:
+    return session.scalar(
         select(Lectura)
-        .where(Lectura.id_fruta == id_fruta, Lectura.estacion == "E4")
+        .where(Lectura.id_fruta == id_fruta, Lectura.estacion == estacion)
         .order_by(Lectura.ts_estacion, Lectura.id)
         .limit(1)
     )
+
+
+def _cerrar_fruta_si_clasificada(session: Session, id_fruta: str | None) -> None:
+    """Cierra la mandarina cuando sale de la línea.
+
+    E4 manda: con su categoría, la mandarina sale en E4. Sin E4, si E2 la
+    descartó con el servo, sale en E2 como rechazo.
+    """
+    if id_fruta is None:
+        return
+    fruta = session.get(Fruta, id_fruta)
+    if fruta is None:
+        return
+    if fruta.e4_categoria_final is None:
+        if fruta.e2_descartada:
+            lectura_e2 = _primera_lectura(session, id_fruta, "E2")
+            if lectura_e2 is None:
+                raise RuntimeError("La fruta descartada no tiene lectura E2 asociada")
+            fruta.salida = lectura_e2.ts_estacion
+            fruta.estado = "rechazo"
+        return
+
+    lectura_e4 = _primera_lectura(session, id_fruta, "E4")
     if lectura_e4 is None:
         raise RuntimeError("La fruta clasificada no tiene lectura E4 asociada")
 
@@ -483,12 +501,14 @@ def _lotes_terminados(session: Session, id_lote: str) -> list[LoteTerminado]:
                     else None
                 ),
                 tamano=fruta.e3_tamano,
-                categoria_final=fruta.e4_categoria_final,
+                # Sin E4, la descartada por E2 cuenta como rechazo
+                categoria_final=fruta.e4_categoria_final or "rechazo",
                 ingreso=fruta.ingreso,
                 salida=fruta.salida,
             )
             for fruta in frutas
-            if fruta.e4_categoria_final is not None and fruta.salida is not None
+            if fruta.salida is not None
+            and (fruta.e4_categoria_final is not None or fruta.e2_descartada)
         )
         incompletas = sum(1 for fruta in frutas if fruta.estado == "en_proceso")
         terminados.append(LoteTerminado(lote.id_lote, terminadas, incompletas))
@@ -681,6 +701,22 @@ def _guardar_lectura(session: Session, payload: PayloadIngesta) -> dict:
 
     if fruta is not None:
         _actualizar_fruta(fruta, payload)
+        if fruta.e2_descartada and isinstance(payload, (E3Payload, E4Payload)):
+            # El servo de E2 debía sacarla, pero siguió en la línea
+            _registrar_alertas(
+                session,
+                payload.id_lote,
+                [
+                    AlertaEvaluada(
+                        "e2_descarte_no_efectivo",
+                        "E2",
+                        "alerta",
+                        f"E2 descartó {id_fruta}, pero siguió en la línea "
+                        f"(llegó la lectura de {payload.estacion})",
+                        id_fruta,
+                    )
+                ],
+            )
 
     if isinstance(payload, E6Payload):
         session.add(
@@ -1070,6 +1106,7 @@ def _fruta_a_dict(session: Session, fruta: Fruta, vigente=None) -> dict:
         "calidad_visual": fruta.e2_calidad_visual,
         "confianza_visual": fruta.e2_confianza_visual,
         "defectos_detectados": fruta.e2_defectos or [],
+        "descartada_e2": fruta.e2_descartada,
         "diametro_mm": fruta.e3_diametro_mm,
         "tamano": fruta.e3_tamano,
         "categoria_final": fruta.e4_categoria_final,
@@ -1320,6 +1357,7 @@ def obtener_trazabilidad_fruta(id_fruta: str, session: Session = Depends(get_db)
                 "calidad_visual": fruta.e2_calidad_visual,
                 "confianza_visual": fruta.e2_confianza_visual,
                 "defectos_detectados": fruta.e2_defectos or [],
+                "descartada": fruta.e2_descartada,
             }
             if "E2" in lecturas
             else None
@@ -1388,10 +1426,19 @@ def obtener_metricas(
             por_tamano[fruta.e3_tamano] += 1
     for fruta in clasificadas:
         por_categoria[fruta.e4_categoria_final] += 1
+    # Salieron de la línea en E2: el servo las sacó y nunca llegarán a E4
+    descartadas_e2 = [
+        fruta
+        for fruta in frutas
+        if fruta.e2_descartada
+        and fruta.e4_categoria_final is None
+        and fruta.salida is not None
+    ]
+    terminadas = clasificadas + descartadas_e2
 
     ultima_hora = ahora - timedelta(hours=1)
     frutas_por_hora = {}
-    for fruta in clasificadas:
+    for fruta in terminadas:
         hora = fruta.salida.astimezone(timezone.utc).replace(
             minute=0, second=0, microsecond=0
         )
@@ -1399,9 +1446,10 @@ def obtener_metricas(
         frutas_por_hora[clave] = frutas_por_hora.get(clave, 0) + 1
 
     alertas_ultima_hora = session.scalar(consulta_alertas) or 0
-    turno = [fruta for fruta in clasificadas if fruta.salida >= inicio_turno]
-    recientes = [fruta for fruta in clasificadas if fruta.salida >= ultima_hora]
-    rechazadas = por_categoria["rechazo"]
+    turno = [fruta for fruta in terminadas if fruta.salida >= inicio_turno]
+    recientes = [fruta for fruta in terminadas if fruta.salida >= ultima_hora]
+    # Rechazo = las que E4 clasifica como rechazo más las que descarta E2
+    rechazadas = por_categoria["rechazo"] + len(descartadas_e2)
 
     return {
         "id_lote": lote,
@@ -1409,10 +1457,13 @@ def obtener_metricas(
         "hasta": ahora,
         "frutas_turno": len(turno),
         "frutas_ultima_hora": len(recientes),
+        "frutas_terminadas": len(terminadas),
         "rechazadas": rechazadas,
+        "rechazadas_e4": por_categoria["rechazo"],
+        "descartadas_e2": len(descartadas_e2),
         "porcentaje_rechazo": (
-            round(rechazadas * 100 / len(clasificadas), 2)
-            if clasificadas
+            round(rechazadas * 100 / len(terminadas), 2)
+            if terminadas
             else 0.0
         ),
         "alertas_ultima_hora": alertas_ultima_hora,

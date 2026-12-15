@@ -284,3 +284,9 @@ Según `docs/plan/rol-c-dashboard.md`:
 - En vivo se actualiza con el aviso en vivo (SSE) o la consulta de respaldo cada 5 s; con `?sim=1` muestra las alertas simuladas, por ejemplo la falla de cinta.
 - Accesibilidad: la lista es `role="log"` con `aria-live="polite"`; con «reducir movimiento» del sistema, los avisos aparecen y desaparecen sin animación.
 - Verificado con Chrome sin ventana contra la API local: dos avisos enviados con la página abierta aparecieron al instante y el informativo desapareció antes que el de atención; en `?sim=1`, la falla de cinta apareció como aviso crítico. No se probó en el monitor de la Pi ni en modo vertical.
+
+### 9.4 Mandarinas descartadas por E2 (15 de diciembre de 2026)
+
+- E2 puede informar `descartada: true` cuando su servo saca la naranja de la cinta. El dashboard la muestra como **«Descartada en E2»** en la columna Categoría del historial, «Rechazo (descartada en E2)» y «Descarte en E2: Sí» en su detalle, y «Servo: Descartada» en la tarjeta de E2 en la línea.
+- El indicador de rechazo (Resumen y Calidad) cuenta las rechazadas por E4 más las descartadas por E2, sobre las mandarinas terminadas: por ejemplo «1 de 3 mandarinas terminadas · 1 descartada en E2». La mezcla por categoría sigue siendo solo la de E4.
+- Verificado con Chrome sin ventana contra la API local. No se probó con E2 real: falta que E2 envíe el campo (`docs/integracion/integracion-e2.md`).

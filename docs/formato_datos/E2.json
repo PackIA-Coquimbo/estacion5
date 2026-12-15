@@ -6,6 +6,7 @@
   "datos": {
     "calidad_visual": "alta",
     "confianza_visual": 0.92,
-    "defectos_detectados": []
+    "defectos_detectados": [],
+    "descartada": false
   }
 }

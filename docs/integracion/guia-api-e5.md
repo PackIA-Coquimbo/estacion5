@@ -362,7 +362,7 @@ curl.exe "http://192.168.0.10:8000/api/v1/estaciones/estado"
 | `GET /api/v1/lotes` | Lotes y `total_frutas` |
 | `GET /api/v1/lotes/{id_lote}/frutas?limit=20` | `{id_lote, total_frutas, frutas:[...]}`; `limit` entre 1 y 100 |
 | `GET /api/v1/frutas/{id_fruta}` | Trazabilidad de una fruta: datos E1–E4, estado, fechas y alertas |
-| `GET /api/v1/metricas?lote={id_lote}` | Métricas generales o filtradas por lote |
+| `GET /api/v1/metricas?lote={id_lote}` | Métricas generales o filtradas por lote; `rechazadas` suma las de E4 (`rechazadas_e4`) y las descartadas por E2 (`descartadas_e2`) |
 | `GET /api/v1/alertas?activas=true` | Objeto `{ "alertas": [...] }`; `false` incluye resueltas |
 | `PATCH /api/v1/alertas/{id_alerta}` | Resolver una alerta |
 | `GET /api/v1/estaciones/estado` | `{id_lote, ahora, estaciones:[...]}` con señal de cada estación y estado de E6 |
@@ -395,7 +395,7 @@ el equipo físico. La guía no modifica código de las otras estaciones.
 | Estación | Evidencia actual | Pendiente para integración automática |
 |---|---|---|
 | [estacion1](https://github.com/PackIA-Coquimbo/estacion1) | Revisión del 15 de diciembre: `src/send_e5.py` envía `/ingest/e1` y la imagen, pero solo de las capturas completas (`READY`) y siempre como válidas. Las capturas `INCOMPLETE` o `ERROR` y las cámaras que no abren no llegan a E5. | Enviar esos casos a `POST /api/v1/ingest/e1/error` y probar el envío desde el notebook de E1 por la red: pasos en [integracion-e1.md](integracion-e1.md). |
-| [estacion2](https://github.com/PackIA-Coquimbo/estacion2) | Tiene un cliente v3 (`src/e5_client.py`), emisor asíncrono y modo de envío E5 documentado. | Verificar que la ejecución normal active el emisor; usar IDs de E1 y el mapeo de calidad/confianza/defectos que establece el contrato. |
+| [estacion2](https://github.com/PackIA-Coquimbo/estacion2) | Revisión del 15 de diciembre: `src/e5_client.py` envía a `/ingest/e2` todas las naranjas calificadas, también las `mal_estado` (como `calidad_visual: "baja"`). El servo descarta las malas, pero el mensaje no lo dice: en E5 quedan en proceso y no cuentan como rechazo. | Enviar `descartada: true` cuando el servo saca la naranja: pasos en [integracion-e2.md](integracion-e2.md). |
 | [estacion3](https://github.com/PackIA-Coquimbo/estacion3) | Tiene `envio_e5.py` para v3 y consulta de frutas. | Integrar el módulo al ciclo real de medición y asegurar un diámetro positivo y un `tamano` permitido. Cerrar con E3 el mapeo de revisión/calibre y los cortes de tamaño. |
 | [estacion4](https://github.com/PackIA-Coquimbo/estacion4) | Tiene consultas `GET` de frutas en E5 y envío `POST /api/v1/ingest/e4` en `fuentes.py`. | Confirmar que consulta y decisión corran en el flujo automático con una decisión por `id_fruta`; conservar reintentos idempotentes. |
 | [estacion6](https://github.com/PackIA-Coquimbo/estacion6) | El Arduino escribe por USB el estado `E6;ESTADO;LDR` y el latido `HB` v1 cada 1 s (commit `d5c8142`). El lector de la Pi los envía a `/ingest/e6` y `/diagnostico/e6`. | Cargar `d5c8142` en el Arduino, instalar el servicio del lector y hacer las pruebas de [lector-e6.md](lector-e6.md). |
