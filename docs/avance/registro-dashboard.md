@@ -276,3 +276,11 @@ Según `docs/plan/rol-c-dashboard.md`:
 - La vista de comunicaciones muestra los cinco últimos `POST` de ingesta, su estación, ruta, resultado, duración y payload JSON plegable. El payload solo se conserva en memoria y se omite si supera 64 KiB.
 - La recepción de imágenes se documenta como una solicitud multipart separada después de registrar la mandarina E1. La API acepta JPEG, PNG y WebP de hasta 10 MiB y conserva las 500 más recientes.
 - Antes de integrar estaciones físicas, E1 debe implementar la carga multipart y la API debe quedar restringida a la red local; la galería queda vacía hasta recibir archivos reales.
+
+### 9.3 Avisos en tiempo real en Línea y estaciones (15 de diciembre de 2026)
+
+- Nuevo apartado **Avisos en tiempo real** bajo la línea, en la vista **Línea y estaciones**. Cada alerta nueva entra arriba a la izquierda, queda unos segundos con una barra que se acorta y se desvanece: informativas 12 s, de atención 20 s y críticas (falla) 40 s. Se muestran como máximo 6 a la vez; si llega una séptima, la más antigua sale antes.
+- Detecta lo nuevo comparando con las alertas que ya vio (por `id` en vivo). Al abrir el dashboard solo muestra las que llegaron hace menos de lo que dura un aviso, para no llenar la pantalla con alertas antiguas. Las alertas que E5 no repite (una activa por tipo y mandarina) tampoco se repiten aquí.
+- En vivo se actualiza con el aviso en vivo (SSE) o la consulta de respaldo cada 5 s; con `?sim=1` muestra las alertas simuladas, por ejemplo la falla de cinta.
+- Accesibilidad: la lista es `role="log"` con `aria-live="polite"`; con «reducir movimiento» del sistema, los avisos aparecen y desaparecen sin animación.
+- Verificado con Chrome sin ventana contra la API local: dos avisos enviados con la página abierta aparecieron al instante y el informativo desapareció antes que el de atención; en `?sim=1`, la falla de cinta apareció como aviso crítico. No se probó en el monitor de la Pi ni en modo vertical.
