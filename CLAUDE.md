@@ -30,6 +30,7 @@ Leer lo que corresponda a la tarea:
 | `docs/guias/guia-montaje-e5.md` | Guía paso a paso para montar E5 y la red de la línea |
 | `docs/integracion/guia-api-e5.md` | Guía operativa v3 para conectar E1–E4 y E6 a la API de E5 |
 | `docs/avance/registro-conexiones.md` | Registro de la jornada de conexiones: qué se hizo en cada fase de la red y configuración real |
+| `docs/integracion/integracion-e1.md` | Qué tiene que hacer E1 para conectarse con E5: envío de errores, dónde en su código y pruebas |
 | `docs/plan/plan-ia-predictiva.md` | IA predictiva por lote: ciclo de cierre, modelos, tabla `prediccion_lote` y API |
 | `docs/avance/pendientes.md` | **Lo que queda por hacer**, por rol, con evidencia; se marca al resolver |
 

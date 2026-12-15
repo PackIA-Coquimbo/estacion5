@@ -302,7 +302,9 @@ que el tipo o la firma no corresponde a un formato admitido.
 Si una captura no se puede completar, E1 informa el error en
 `POST /api/v1/ingest/e1/error`. Los campos, los tipos y la severidad sugerida
 para cada situación están en el
-[contrato de errores de E1](../formato_datos/README.md#errores-de-e1).
+[contrato de errores de E1](../formato_datos/README.md#errores-de-e1). Qué
+tiene que hacer E1, en qué parte de su código y cómo probarlo está en
+[integracion-e1.md](integracion-e1.md).
 
 ```python
 import json
@@ -392,7 +394,7 @@ el equipo físico. La guía no modifica código de las otras estaciones.
 
 | Estación | Evidencia actual | Pendiente para integración automática |
 |---|---|---|
-| [estacion1](https://github.com/PackIA-Coquimbo/estacion1) | Revisión del 15 de diciembre: `src/send_e5.py` envía `/ingest/e1` y la imagen, pero solo de las capturas completas (`READY`) y siempre como válidas. Las capturas `INCOMPLETE` o `ERROR` y las cámaras que no abren no llegan a E5. | Enviar esos casos a `POST /api/v1/ingest/e1/error` ([Errores de E1](#errores-de-e1)) y probar el envío desde el notebook de E1 por la red. |
+| [estacion1](https://github.com/PackIA-Coquimbo/estacion1) | Revisión del 15 de diciembre: `src/send_e5.py` envía `/ingest/e1` y la imagen, pero solo de las capturas completas (`READY`) y siempre como válidas. Las capturas `INCOMPLETE` o `ERROR` y las cámaras que no abren no llegan a E5. | Enviar esos casos a `POST /api/v1/ingest/e1/error` y probar el envío desde el notebook de E1 por la red: pasos en [integracion-e1.md](integracion-e1.md). |
 | [estacion2](https://github.com/PackIA-Coquimbo/estacion2) | Tiene un cliente v3 (`src/e5_client.py`), emisor asíncrono y modo de envío E5 documentado. | Verificar que la ejecución normal active el emisor; usar IDs de E1 y el mapeo de calidad/confianza/defectos que establece el contrato. |
 | [estacion3](https://github.com/PackIA-Coquimbo/estacion3) | Tiene `envio_e5.py` para v3 y consulta de frutas. | Integrar el módulo al ciclo real de medición y asegurar un diámetro positivo y un `tamano` permitido. Cerrar con E3 el mapeo de revisión/calibre y los cortes de tamaño. |
 | [estacion4](https://github.com/PackIA-Coquimbo/estacion4) | Tiene consultas `GET` de frutas en E5 y envío `POST /api/v1/ingest/e4` en `fuentes.py`. | Confirmar que consulta y decisión corran en el flujo automático con una decisión por `id_fruta`; conservar reintentos idempotentes. |

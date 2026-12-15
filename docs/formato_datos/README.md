@@ -92,7 +92,8 @@ E5 guarda cada error, aunque no haya lote activo. Si hay un lote, además crea
 una alerta en el dashboard: una sola activa por tipo y mandarina, aunque el
 error se repita. Reenviar exactamente el mismo mensaje responde `201` con
 `duplicado: true`. Los errores se consultan en `GET /api/v1/errores?estacion=E1`
-y se borran con el reinicio de producción.
+y se borran con el reinicio de producción. Qué tiene que hacer E1 y cómo
+probarlo: [`docs/integracion/integracion-e1.md`](../integracion/integracion-e1.md).
 
 ### Registro de comunicaciones
 
