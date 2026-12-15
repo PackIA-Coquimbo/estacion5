@@ -586,7 +586,7 @@ const render={
       const status=$("connectionStatus");
       status.dataset.state=S.apiOnline?"online":"offline";
       status.textContent=S.apiOnline
-        ?(S.apiError?"E5 en línea · datos parciales":"E5 conectado")
+        ?(S.apiError?"E5 en línea · datos parciales":S.enVivo?"En vivo":"E5 conectado")
         :"Sin conexión con E5";
       const bs=$("beltState");
       bs.classList.toggle("stop",state==="detenida"||state==="falla_mecanica");
@@ -782,10 +782,17 @@ async function loadLiveFruit(id){
     $("closeFruitDetail").addEventListener("click",()=>{detail.hidden=true})
   }
 }
-let liveRefreshTimer=0,liveRefreshInProgress=false;
+let liveRefreshTimer=0,liveRefreshInProgress=false,liveRefreshPending=false;
+/* Aviso de dato nuevo: refresca ya; si hay una consulta en curso, repite al terminar. */
+function avisoCambio(){
+  if(liveRefreshInProgress){liveRefreshPending=true;return}
+  clearTimeout(liveRefreshTimer);
+  liveRefreshTimer=setTimeout(refreshLiveData,100)
+}
 async function refreshLiveData(){
   if(liveRefreshInProgress)return;
   liveRefreshInProgress=true;
+  liveRefreshPending=false;
   try{
     const [lotes,stationData,alertData,system]=await Promise.all([
       E5Api.getLotes(),E5Api.getEstaciones(),E5Api.getAlertas(),E5Api.getSistema()
@@ -841,7 +848,8 @@ async function refreshLiveData(){
   }finally{
     liveRefreshInProgress=false;
     clearTimeout(liveRefreshTimer);
-    liveRefreshTimer=setTimeout(refreshLiveData,5000)
+    /* Sin avisos se sigue consultando cada 5 s: es el respaldo si se corta el canal en vivo. */
+    liveRefreshTimer=setTimeout(refreshLiveData,liveRefreshPending?300:5000)
   }
 }
 
@@ -992,7 +1000,8 @@ if(liveMode){
   $("bFail").disabled=true;
   $("resumeBtn").hidden=true;
   render.gnow();render.cards();render.summary();render.top();render.health();
-  refreshLiveData()
+  refreshLiveData();
+  E5Api.escucharCambios(avisoCambio,activo=>{S.enVivo=activo;render.top()})
 }else{
   $("bFail").onclick=()=>S.running?failBelt():resume();
   $("resumeBtn").onclick=resume;

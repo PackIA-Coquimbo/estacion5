@@ -20,9 +20,9 @@ from fastapi import (
     status,
 )
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -1166,6 +1166,44 @@ def obtener_estado_sistema():
             disco.percent >= ALMACENAMIENTO_ALERTA_PORCENTAJE
         ),
     }
+
+
+# Avisos en vivo para el dashboard (SSE). Cada commit cambia la versión y las
+# conexiones abiertas lo notan; el dato se sigue leyendo con las consultas GET.
+INTERVALO_EVENTOS = 0.2
+SEGUNDOS_LATIDO_EVENTOS = 15
+_version_datos = 0
+
+
+@event.listens_for(Session, "after_commit")
+def _marcar_cambio(_session):
+    global _version_datos
+    _version_datos += 1
+
+
+async def _flujo_eventos():
+    version = _version_datos
+    yield f"retry: 2000\nevent: cambio\ndata: {version}\n\n"
+    espera = 0.0
+    while True:
+        await asyncio.sleep(INTERVALO_EVENTOS)
+        espera += INTERVALO_EVENTOS
+        if version != _version_datos:
+            version = _version_datos
+            espera = 0.0
+            yield f"event: cambio\ndata: {version}\n\n"
+        elif espera >= SEGUNDOS_LATIDO_EVENTOS:
+            espera = 0.0
+            yield ": latido\n\n"
+
+
+@app.get("/api/v1/eventos", tags=["Estado"])
+async def escuchar_eventos():
+    return StreamingResponse(
+        _flujo_eventos(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 @app.get("/api/v1/predicciones", tags=["Predicción"])
