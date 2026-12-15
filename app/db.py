@@ -2,7 +2,7 @@ import os
 from collections.abc import Generator
 from pathlib import Path
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -51,7 +51,31 @@ def get_db() -> Generator[Session, None, None]:
         yield session
 
 
+# Columnas agregadas a tablas que ya existían. create_all crea las tablas que
+# faltan, pero no agrega columnas a una tabla existente (como la base de la Pi).
+COLUMNAS_AGREGADAS: dict[str, dict[str, str]] = {
+    "fruta": {"e2_descartada": "BOOLEAN NOT NULL DEFAULT FALSE"},
+}
+
+
+def agregar_columnas_faltantes(motor=engine) -> list[str]:
+    """Agrega las columnas de COLUMNAS_AGREGADAS que no estén. Devuelve las agregadas."""
+    inspector = inspect(motor)
+    agregadas = []
+    with motor.begin() as conexion:
+        for tabla, columnas in COLUMNAS_AGREGADAS.items():
+            if not inspector.has_table(tabla):
+                continue
+            existentes = {columna["name"] for columna in inspector.get_columns(tabla)}
+            for nombre, definicion in columnas.items():
+                if nombre not in existentes:
+                    conexion.execute(text(f"ALTER TABLE {tabla} ADD COLUMN {nombre} {definicion}"))
+                    agregadas.append(f"{tabla}.{nombre}")
+    return agregadas
+
+
 def crear_tablas() -> None:
     from app import models
 
     Base.metadata.create_all(bind=engine)
+    agregar_columnas_faltantes(engine)

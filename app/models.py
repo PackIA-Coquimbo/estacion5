@@ -11,6 +11,7 @@ from sqlalchemy import (
     JSON,
     String,
     UniqueConstraint,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -85,6 +86,10 @@ class Fruta(Base):
     e2_calidad_visual: Mapped[str | None] = mapped_column(String(40))
     e2_confianza_visual: Mapped[float | None] = mapped_column(Float)
     e2_defectos: Mapped[list[str] | None] = mapped_column(JSON)
+    # E2 la sacó de la cinta (servo): cierra la mandarina como rechazo
+    e2_descartada: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
     e3_diametro_mm: Mapped[float | None] = mapped_column(Float)
     e3_tamano: Mapped[str | None] = mapped_column(String(20))
     e4_categoria_final: Mapped[str | None] = mapped_column(String(40))

@@ -135,6 +135,16 @@ activo, la API responde `409` y no guarda el mensaje.
 | `calidad_visual` | texto | `alta`, `media`, `baja`, `defectos_visibles`, `revision` |
 | `confianza_visual` | decimal | entre 0 y 1 |
 | `defectos_detectados` | lista de texto | puede ir vacía; lista cerrada por confirmar con E2 |
+| `descartada` | booleano | opcional, por defecto `false`. `true` cuando el servo de E2 saca la mandarina de la cinta |
+
+**Mandarinas descartadas por E2.** Una mandarina con `descartada: true` no
+llega a E3 ni a E4. E5 la cierra en ese momento como **rechazo**, con salida en
+la hora de E2, y la cuenta en el porcentaje de rechazo (`GET /api/v1/metricas`
+informa `rechazadas` = `rechazadas_e4` + `descartadas_e2`). Si después llega una
+lectura de E3 o E4 de esa mandarina, el descarte no se cumplió: E5 crea la
+alerta «E2 descartó … pero siguió en la línea» y, si llega E4, se queda con su
+categoría. Qué tiene que cambiar E2 y cómo probarlo:
+[`docs/integracion/integracion-e2.md`](../integracion/integracion-e2.md).
 
 ### E3
 | Campo | Tipo | Valores |

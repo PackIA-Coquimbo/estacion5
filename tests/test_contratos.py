@@ -80,6 +80,10 @@ def errores_contrato(mensaje: dict) -> list[str]:
             "confianza_visual inválida",
         )
         revisar(isinstance(datos.get("defectos_detectados"), list), "defectos inválidos")
+        revisar(
+            isinstance(datos.get("descartada", False), bool),
+            "descartada debe ser booleano u omitirse",
+        )
     elif estacion == "E3":
         revisar(
             isinstance(datos.get("diametro_mm"), (int, float))

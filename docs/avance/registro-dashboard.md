@@ -276,3 +276,9 @@ Según `docs/plan/rol-c-dashboard.md`:
 - La vista de comunicaciones muestra los cinco últimos `POST` de ingesta, su estación, ruta, resultado, duración y payload JSON plegable. El payload solo se conserva en memoria y se omite si supera 64 KiB.
 - La recepción de imágenes se documenta como una solicitud multipart separada después de registrar la mandarina E1. La API acepta JPEG, PNG y WebP de hasta 10 MiB y conserva las 500 más recientes.
 - Antes de integrar estaciones físicas, E1 debe implementar la carga multipart y la API debe quedar restringida a la red local; la galería queda vacía hasta recibir archivos reales.
+
+### 9.4 Mandarinas descartadas por E2 (15 de diciembre de 2026)
+
+- E2 puede informar `descartada: true` cuando su servo saca la naranja de la cinta. El dashboard la muestra como **«Descartada en E2»** en la columna Categoría del historial, «Rechazo (descartada en E2)» y «Descarte en E2: Sí» en su detalle, y «Servo: Descartada» en la tarjeta de E2 en la línea.
+- El indicador de rechazo (Resumen y Calidad) cuenta las rechazadas por E4 más las descartadas por E2, sobre las mandarinas terminadas: por ejemplo «1 de 3 mandarinas terminadas · 1 descartada en E2». La mezcla por categoría sigue siendo solo la de E4.
+- Verificado con Chrome sin ventana contra la API local. No se probó con E2 real: falta que E2 envíe el campo (`docs/integracion/integracion-e2.md`).

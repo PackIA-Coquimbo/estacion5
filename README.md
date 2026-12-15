@@ -46,7 +46,7 @@ indica los cambios necesarios; no se modificaron esos repositorios en esta rama.
 | GET | `/api/v1/lotes/{id_lote}/prediccion` | Estado y resultado del análisis de IA de un lote |
 | GET | `/api/v1/lotes/{id_lote}/frutas?limit=20` | Mandarinas recientes (1–100) |
 | GET | `/api/v1/frutas/{id_fruta}` | Trazabilidad E1–E4, salida y alertas |
-| GET | `/api/v1/metricas?lote={id_lote}` | Métricas generales o filtradas por lote |
+| GET | `/api/v1/metricas?lote={id_lote}` | Métricas generales o filtradas por lote; el rechazo incluye las descartadas por E2 |
 | GET | `/api/v1/alertas?activas=true` | Alertas activas; `false` incluye resueltas |
 | PATCH | `/api/v1/alertas/{id_alerta}` | Resolver una alerta |
 | GET | `/api/v1/estaciones/estado` | Señal de estaciones y estado de E6 |

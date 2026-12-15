@@ -38,6 +38,8 @@ class E2Data(PayloadModel):
     ]
     confianza_visual: float = Field(..., ge=0.0, le=1.0)
     defectos_detectados: list[str] = Field(default_factory=list)
+    # E2 ordenó sacarla de la cinta con el servo: no llegará a E3 ni a E4
+    descartada: bool = Field(default=False, strict=True)
 
 
 class E2Payload(IngestaBase):

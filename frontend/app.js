@@ -166,7 +166,7 @@ function iniciarDashboardApi(){
       $("spark").innerHTML=`<line x1="0" x2="240" y1="48" y2="48" stroke="var(--rule)" stroke-width="1"/><path d="${linea}L240,52L0,52Z" fill="var(--ok)" fill-opacity=".14"/><path d="${linea}" fill="none" stroke="var(--ok)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
     }else $("spark").replaceChildren();
     $("kRej").innerHTML=`${dec(metricas.porcentaje_rechazo||0)}<small>%</small>`;
-    $("kRejS").textContent=`${num(metricas.rechazadas||0)} de ${num(categoriasTotal)} ${categoriasTotal===1?"mandarina clasificada":"mandarinas clasificadas"}`;
+    $("kRejS").textContent=textoRechazo(metricas,categoriasTotal);
     $("mix").innerHTML=Object.keys(CAT).map(key=>categorias[key]?`<i style="--c:var(${CAT[key][1]});flex:${categorias[key]}" title="${CAT[key][0]}: ${categorias[key]}"></i>`:"").join("");
     $("legend").innerHTML=Object.keys(CAT).map(key=>`<span class="chip" style="--c:var(${CAT[key][1]})">${CAT[key][0]}<b>${categoriasTotal?Math.round((categorias[key]||0)/categoriasTotal*100):0}%</b></span>`).join("");
     const conteo={E1:0,E2:0,E3:0,E4:0,E6:0};
@@ -483,6 +483,13 @@ function endPhase(){
 /* ---------- render ---------- */
 const EST={ok:["ok","Aprobada"],anomalia:["alerta","Con anomalía"],rechazo:["falla","Rechazada"],proceso:["","En proceso"]};
 const catChip=k=>k?`<span class="chip" style="--c:var(${CAT[k][1]})">${CAT[k][0]}</span>`:`<span style="color:var(--faint)">—</span>`;
+/* E2 saca con el servo las mandarinas malas: no llegan a E4 y cuentan como rechazo */
+const chipDescarte=`<span class="chip" style="--c:var(--c-rec)">Descartada en E2</span>`;
+function textoRechazo(m,clasificadas){
+  const terminadas=m.frutas_terminadas!=null?m.frutas_terminadas:clasificadas,desc=m.descartadas_e2||0;
+  return `${num(m.rechazadas||0)} de ${num(terminadas)} ${terminadas===1?"mandarina terminada":"mandarinas terminadas"}`+
+    (desc?` · ${num(desc)} ${desc===1?"descartada":"descartadas"} en E2`:"");
+}
 /* Clase de aviso de un valor según las anomalías que dejó la estación en la mandarina. */
 const marca=(m,st)=>{const a=m.an.filter(z=>z[2]===st);return a.some(z=>z[0]==="falla")?"x":a.length?"w":""};
 
@@ -550,7 +557,7 @@ const render={
     $("gfacts").innerHTML=`<span>Entró <b>${hhmmss(m.realT0)}</b></span><span><b>${secs} s</b> en línea</span>${m.d.E3?`<span><b>${m.d.E3.diametro_mm} mm</b></span>`:""}<span class="verdict ${fin==="proceso"?"":fin}">${EST[fin][1]}</span>`},
   hist(){
     $("hist").innerHTML=S.hist.slice(0,100).map(m=>{const e=EST[m.estado],d=m.d;
-      return `<tr class="${m.id===S.freshId?"fresh":""}"><td class="id"><button type="button" class="fruit-link" data-fruit-id="${esc(m.id)}">${esc(m.id)}</button></td><td>${m.out?hhmmss(m.out):"En proceso"}</td><td class="r">${d.E3?d.E3.diametro_mm+" mm":"—"}</td><td>${catChip(d.E4&&d.E4.categoria_final)}</td><td><span class="est"><span class="light ${e?e[0]:""}"></span>${e?e[1]:"En proceso"}</span></td></tr>`}).join("");
+      return `<tr class="${m.id===S.freshId?"fresh":""}"><td class="id"><button type="button" class="fruit-link" data-fruit-id="${esc(m.id)}">${esc(m.id)}</button></td><td>${m.out?hhmmss(m.out):"En proceso"}</td><td class="r">${d.E3?d.E3.diametro_mm+" mm":"—"}</td><td>${m.descE2&&!d.E4?chipDescarte:catChip(d.E4&&d.E4.categoria_final)}</td><td><span class="est"><span class="light ${e?e[0]:""}"></span>${e?e[1]:"En proceso"}</span></td></tr>`}).join("");
     $("histCount").textContent=S.live
       ?`${num(S.activeLotTotal)} mandarinas en el lote · mostrando ${num(S.hist.length)} recientes`
       :`${num(S.hist.length)} mandarinas en el turno`},
@@ -749,7 +756,7 @@ function traceToModel(trace){
   const details={E1:trace.e1,E2:trace.e2,E3:trace.e3,E4:trace.e4};
   const alerts=(trace.alertas||[]).map(a=>[a.severidad,a.mensaje,a.estacion]);
   return {id:trace.id_fruta,id_lote:trace.id_lote,realT0:dateMs(trace.ingreso),out:dateMs(trace.salida),
-    d:details,an:alerts,estado:trace.estado,alertCount:alerts.length}
+    d:details,an:alerts,estado:trace.estado,alertCount:alerts.length,descE2:Boolean(trace.e2&&trace.e2.descartada)}
 }
 function summaryToModel(fruta,idLote){
   const d={
@@ -759,7 +766,7 @@ function summaryToModel(fruta,idLote){
     E4:fruta.categoria_final?{categoria_final:fruta.categoria_final,probabilidad:fruta.probabilidad,requiere_revision_manual:null}:null
   };
   return {id:fruta.id_fruta,id_lote:idLote,realT0:dateMs(fruta.ingreso),out:dateMs(fruta.salida),
-    d:d,an:[],estado:fruta.estado,alertCount:fruta.alertas||0}
+    d:d,an:[],estado:fruta.estado,alertCount:fruta.alertas||0,descE2:Boolean(fruta.descartada_e2)}
 }
 function setLiveMessage(message,isError){
   const box=$("liveError");
@@ -782,7 +789,7 @@ function renderLiveCards(){
     let body="<div class=\"kv\"><span>Lectura</span><b>Esperando el primer envío</b></div>";
     if(d){
       if(st==="E1")body=`<div class="kv"><span>Imagen</span><b>${d.validez_imagen?"Válida":"No válida"}</b><span>Captura</span><b>${esc(t(d.estado_captura))}</b><span>Posición</span><b>${d.posicion_correcta?"Correcta":"Incorrecta"}</b></div>`;
-      else if(st==="E2")body=`<div class="kv"><span>Calidad</span><b>${esc(t(d.calidad_visual))}</b><span>Confianza</span><b>${dec(d.confianza_visual,2)}</b><span>Defectos</span><b>${d.defectos_detectados&&d.defectos_detectados.length?esc(defs(d.defectos_detectados)):"Ninguno"}</b></div>`;
+      else if(st==="E2")body=`<div class="kv"><span>Calidad</span><b>${esc(t(d.calidad_visual))}</b><span>Confianza</span><b>${dec(d.confianza_visual,2)}</b><span>Defectos</span><b>${d.defectos_detectados&&d.defectos_detectados.length?esc(defs(d.defectos_detectados)):"Ninguno"}</b><span>Servo</span><b>${d.descartada?"Descartada":"Sigue en la línea"}</b></div>`;
       else if(st==="E3")body=`<div class="kv"><span>Diámetro</span><b>${num(d.diametro_mm)} mm</b><span>Tamaño</span><b>${esc(t(d.tamano))}</b></div>`;
       else body=`<div class="kv"><span>Categoría</span><b>${esc(CAT[d.categoria_final]?CAT[d.categoria_final][0]:d.categoria_final||"Sin clasificar")}</b><span>Probabilidad</span><b>${d.probabilidad==null?"—":dec(d.probabilidad,2)}</b><span>Revisión manual</span><b>${d.requiere_revision_manual==null?"—":d.requiere_revision_manual?"Sí":"No"}</b></div>`
     }else if(signal&&signal.id_fruta){
@@ -854,9 +861,8 @@ function renderLiveKpis(){
   const line=points.map((point,index)=>(index?"L":"M")+point[0].toFixed(1)+","+point[1].toFixed(1)).join("");
   $("spark").innerHTML=`<line x1="0" x2="240" y1="48" y2="48" stroke="var(--rule)" stroke-width="1"/><path d="${line}L240,52L0,52Z" fill="var(--ok)" fill-opacity=".12"/><path d="${line}" fill="none" stroke="var(--ok)" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
   const total=Object.values(categories).reduce((sum,value)=>sum+value,0);
-  const rejected=categories.rechazo||0;
   $("kRej").innerHTML=`${dec(metrics.porcentaje_rechazo||0)}<small>%</small>`;
-  $("kRejS").textContent=`${num(rejected)} de ${num(total)} mandarinas clasificadas`;
+  $("kRejS").textContent=textoRechazo(metrics,total);
   const anomalies={E1:0,E2:0,E3:0,E4:0,E6:0};
   S.alerts.forEach(alert=>{if(alert.sev!=="info"&&Object.hasOwn(anomalies,alert.st))anomalies[alert.st]++});
   $("kAno").textContent=`${S.alerts.filter(alert=>alert.sev!=="info").length} alertas activas`;
@@ -893,7 +899,7 @@ async function loadLiveFruit(id){
   detail.innerHTML=`<p role="status">Consultando trazabilidad de ${esc(id)}…</p>`;
   try{
     const fruit=await E5Api.getFruta(id),model=traceToModel(fruit),d=model.d;
-    const category=d.E4&&CAT[d.E4.categoria_final]?CAT[d.E4.categoria_final][0]:"Sin clasificación";
+    const category=d.E4&&CAT[d.E4.categoria_final]?CAT[d.E4.categoria_final][0]:model.descE2?"Rechazo (descartada en E2)":"Sin clasificación";
     const facts=[
       ["Lote",fruit.id_lote],["Estado",EST[fruit.estado]?EST[fruit.estado][1]:fruit.estado],
       ["Ingreso",fruit.ingreso?hhmmss(dateMs(fruit.ingreso)):"Sin dato"],["Salida",fruit.salida?hhmmss(dateMs(fruit.salida)):"En proceso"],
@@ -903,6 +909,7 @@ async function loadLiveFruit(id){
       ["Calidad visual",d.E2?t(d.E2.calidad_visual):"Sin dato"],
       ["Confianza visual",d.E2?dec(d.E2.confianza_visual,2):"Sin dato"],
       ["Defectos",d.E2&&d.E2.defectos_detectados.length?defs(d.E2.defectos_detectados):"Ninguno"],
+      ["Descarte en E2",d.E2?(d.E2.descartada?"Sí: el servo la sacó de la línea":"No"):"Sin dato"],
       ["Diámetro",d.E3?`${d.E3.diametro_mm} mm`:"Sin dato"],["Tamaño",d.E3?t(d.E3.tamano):"Sin dato"],
       ["Categoría final",category],["Probabilidad",d.E4?dec(d.E4.probabilidad,2):"Sin dato"],
       ["Revisión manual",d.E4?(d.E4.requiere_revision_manual?"Sí":"No"):"Sin dato"],["Alertas",String(model.an.length)],

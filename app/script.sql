@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS fruta (
     e2_calidad_visual VARCHAR(40),
     e2_confianza_visual REAL,
     e2_defectos JSON,
+    e2_descartada BOOLEAN NOT NULL DEFAULT FALSE,
     e3_diametro_mm REAL,
     e3_tamano VARCHAR(20),
     e4_categoria_final VARCHAR(40),

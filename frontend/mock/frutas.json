@@ -14,7 +14,8 @@
       "tamano": "mediano",
       "categoria_final": "exportacion",
       "probabilidad": 0.9,
-      "alertas": 0
+      "alertas": 0,
+      "descartada_e2": false
     },
     {
       "id_fruta": "M-0145",
@@ -30,7 +31,8 @@
       "tamano": "mediano",
       "categoria_final": "rechazo",
       "probabilidad": 0.88,
-      "alertas": 2
+      "alertas": 2,
+      "descartada_e2": false
     },
     {
       "id_fruta": "M-0144",
@@ -46,7 +48,8 @@
       "tamano": "pequeno",
       "categoria_final": "mercado_nacional",
       "probabilidad": 0.8,
-      "alertas": 1
+      "alertas": 1,
+      "descartada_e2": false
     },
     {
       "id_fruta": "M-0143",
@@ -60,7 +63,8 @@
       "tamano": "grande",
       "categoria_final": "exportacion",
       "probabilidad": 0.91,
-      "alertas": 0
+      "alertas": 0,
+      "descartada_e2": false
     },
     {
       "id_fruta": "M-0142",
@@ -76,7 +80,8 @@
       "tamano": "mediano",
       "categoria_final": "mercado_nacional",
       "probabilidad": 0.85,
-      "alertas": 0
+      "alertas": 0,
+      "descartada_e2": false
     }
   ]
 }
